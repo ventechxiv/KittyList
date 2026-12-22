@@ -23,6 +23,8 @@ public static class CatPainter
         Coat.Grey => new(Rgb(0xA9B2C0), Rgb(0x848EA0), Rgb(0xDDE2EA), Rgb(0xEFB9C2), Rgb(0x3F4654), Rgb(0x34402F)),
         Coat.Snow => new(Rgb(0xFFFFFF), Rgb(0xE8E4EC), Rgb(0xFFFFFF), Rgb(0xF9C5CE), Rgb(0x6B5F70), Rgb(0x4A90C8)),
         Coat.Void => new(Rgb(0x322D3D), Rgb(0x211D2A), Rgb(0x322D3D), Rgb(0x6D5A7D), Rgb(0x15121B), Rgb(0xF6E05E)),
+        Coat.Bunny => new(Rgb(0xFFF6EE), Rgb(0xE9D5C6), Rgb(0xFFFFFF), Rgb(0xF9BFCB), Rgb(0x6E5148), Rgb(0x5A3440)),
+        Coat.Lizard => new(Rgb(0x8FD3A6), Rgb(0x5FAE82), Rgb(0xEAF7D8), Rgb(0xF3E6C8), Rgb(0x2F5A48), Rgb(0xFFCB52)),
         _ => new(Rgb(0xFBE3BF), Rgb(0xEFCB98), Rgb(0xFFF7EA), Rgb(0xF8C4B4), Rgb(0x6B4B34), Rgb(0x4A3423)),
     };
 
@@ -51,6 +53,23 @@ public static class CatPainter
         var twitch = ((time + (seed % 7)) % 5.0) < 0.18 ? 0.07f : 0f;
         foreach (var side in stackalloc float[] { -1f, 1f })
         {
+            if (coat == Coat.Bunny)
+            {
+                var lean = side * (0.20f + (side > 0 ? twitch * 2 : 0f));
+                Ellipse(dl, P(side * 0.44f, -0.74f), new Vector2(0.21f, 0.56f) * u, fur.Main, fur.Line, line, lean);
+                Ellipse(dl, P(side * 0.45f, -0.74f), new Vector2(0.10f, 0.40f) * u, fur.Ear, angle: lean);
+                continue;
+            }
+
+            if (coat == Coat.Lizard)
+            {
+                Triangle(dl, P(side * 0.70f, 0.20f), P(side * 1.10f, -0.14f), P(side * 0.74f, -0.16f), fur.Ear, fur.Line, line);
+                Triangle(dl, P(side * 0.76f, -0.10f), P(side * 0.98f, -0.82f), P(side * 0.36f, -0.44f), fur.Ear, fur.Line, line);
+                dl.AddLine(P(side * 0.84f, -0.36f), P(side * 0.62f, -0.50f), fur.Line, line * 0.8f);
+                dl.AddLine(P(side * 0.90f, -0.56f), P(side * 0.76f, -0.65f), fur.Line, line * 0.8f);
+                continue;
+            }
+
             var tip = P(side * (0.66f + (side > 0 ? twitch : 0f)), -0.84f);
             var earColour = coat == Coat.Siamese || (coat == Coat.Calico && side > 0) ? fur.Dark : coat == Coat.Calico ? fur.Light : fur.Main;
             Triangle(dl, P(side * 0.80f, 0.02f), tip, P(side * 0.10f, -0.50f), earColour, fur.Line, line);
@@ -75,6 +94,11 @@ public static class CatPainter
                 Ellipse(dl, P(-0.42f, -0.12f), new Vector2(0.30f, 0.27f) * u, fur.Light);
                 Ellipse(dl, P(0.44f, -0.10f), new Vector2(0.28f, 0.27f) * u, fur.Dark);
                 break;
+            case Coat.Lizard:
+                Ellipse(dl, P(0, 0.46f), new Vector2(0.56f, 0.30f) * u, fur.Light);
+                foreach (var (x, y) in stackalloc (float, float)[] { (0f, -0.38f), (-0.17f, -0.26f), (0.17f, -0.26f), (0f, -0.15f) })
+                    Ellipse(dl, P(x, y), new Vector2(0.075f, 0.06f) * u, fur.Dark);
+                break;
             case Coat.Siamese:
                 Ellipse(dl, P(0, 0.30f), new Vector2(0.42f, 0.40f) * u, fur.Dark);
                 break;
@@ -98,14 +122,28 @@ public static class CatPainter
 
         Eyes(dl, P, u, line, fur, coat, mood, time, seed, center, lookAt);
 
-        Fill(dl, P(-0.075f, 0.27f), P(0.075f, 0.27f), P(0, 0.35f), Rgb(0xF2798F));
-        Curve(dl, P(0, 0.35f), P(-0.02f, 0.49f), P(-0.17f, 0.50f), P(-0.20f, 0.41f), faceLine, line);
-        Curve(dl, P(0, 0.35f), P(0.02f, 0.49f), P(0.17f, 0.50f), P(0.20f, 0.41f), faceLine, line);
-
-        foreach (var side in stackalloc float[] { -1f, 1f })
+        if (coat == Coat.Lizard)
         {
-            dl.AddLine(P(side * 0.66f, 0.26f), P(side * 1.02f, 0.18f), whisker, line * 0.8f);
-            dl.AddLine(P(side * 0.66f, 0.38f), P(side * 1.02f, 0.42f), whisker, line * 0.8f);
+            LizardMouth(dl, P, u, line, fur, mood);
+        }
+        else
+        {
+            if (coat == Coat.Bunny)
+            {
+                // Two little front teeth.
+                Quad(dl, P(-0.085f, 0.44f), P(0, 0.44f), P(0, 0.59f), P(-0.075f, 0.59f), fur.Light, fur.Line, line * 0.7f);
+                Quad(dl, P(0, 0.44f), P(0.085f, 0.44f), P(0.075f, 0.59f), P(0, 0.59f), fur.Light, fur.Line, line * 0.7f);
+            }
+
+            Fill(dl, P(-0.075f, 0.27f), P(0.075f, 0.27f), P(0, 0.35f), Rgb(0xF2798F));
+            Curve(dl, P(0, 0.35f), P(-0.02f, 0.49f), P(-0.17f, 0.50f), P(-0.20f, 0.41f), faceLine, line);
+            Curve(dl, P(0, 0.35f), P(0.02f, 0.49f), P(0.17f, 0.50f), P(0.20f, 0.41f), faceLine, line);
+
+            foreach (var side in stackalloc float[] { -1f, 1f })
+            {
+                dl.AddLine(P(side * 0.66f, 0.26f), P(side * 1.02f, 0.18f), whisker, line * 0.8f);
+                dl.AddLine(P(side * 0.66f, 0.38f), P(side * 1.02f, 0.42f), whisker, line * 0.8f);
+            }
         }
 
         if (accessory == Accessory.BellCollar)
@@ -136,6 +174,22 @@ public static class CatPainter
                 Zed(dl, at, (0.08f + (phase * 0.07f)) * u, ImGui.GetColorU32(ImGuiCol.TextDisabled, 1f - phase), line);
             }
         }
+    }
+
+    /// <summary>Two nostrils and a wide smile, with the tongue out when happy.</summary>
+    private static void LizardMouth(ImDrawListPtr dl, Func<float, float, Vector2> p, float u, float line, Fur fur, Mood mood)
+    {
+        if (mood == Mood.Happy)
+        {
+            var pink = Rgb(0xF2798F);
+            dl.AddLine(p(0.10f, 0.50f), p(0.13f, 0.68f), pink, u * 0.08f);
+            dl.AddLine(p(0.13f, 0.67f), p(0.06f, 0.78f), pink, u * 0.05f);
+            dl.AddLine(p(0.13f, 0.67f), p(0.22f, 0.77f), pink, u * 0.05f);
+        }
+
+        foreach (var side in stackalloc float[] { -1f, 1f })
+            dl.AddCircleFilled(p(side * 0.08f, 0.30f), u * 0.03f, fur.Line);
+        Curve(dl, p(-0.34f, 0.40f), p(-0.16f, 0.55f), p(0.16f, 0.55f), p(0.34f, 0.40f), fur.Line, line * 1.2f);
     }
 
     private static void Headwear(ImDrawListPtr dl, Func<float, float, Vector2> p, float u, float line, Fur fur, Accessory accessory)
@@ -204,7 +258,7 @@ public static class CatPainter
                 Curve(dl, p((side * x) - 0.13f, 0.08f), p((side * x) - 0.06f, 0.17f), p((side * x) + 0.06f, 0.17f), p((side * x) + 0.13f, 0.08f), closed, line * 1.3f);
             else if (mood == Mood.Happy)
                 Curve(dl, p((side * x) - 0.14f, 0.13f), p((side * x) - 0.07f, -0.04f), p((side * x) + 0.07f, -0.04f), p((side * x) + 0.14f, 0.13f), closed, line * 1.5f);
-            else if (coat is Coat.Tuxedo or Coat.Void or Coat.Siamese)
+            else if (coat is Coat.Tuxedo or Coat.Void or Coat.Siamese or Coat.Lizard)
             {
                 // Bright iris with a pupil.
                 Ellipse(dl, p(side * x, 0.08f), new Vector2(0.15f, 0.17f) * u, fur.Eye);
@@ -285,14 +339,16 @@ public static class CatPainter
     private static void Curve(ImDrawListPtr dl, Vector2 a, Vector2 b, Vector2 c, Vector2 d, uint colour, float line) =>
         dl.AddBezierCubic(a, b, c, d, colour, line);
 
-    private static void Ellipse(ImDrawListPtr dl, Vector2 center, Vector2 radius, uint fill, uint outline = 0, float line = 0)
+    private static void Ellipse(ImDrawListPtr dl, Vector2 center, Vector2 radius, uint fill, uint outline = 0, float line = 0, float angle = 0)
     {
         const int steps = 32;
+        var (tiltSin, tiltCos) = MathF.SinCos(angle);
         Span<Vector2> points = stackalloc Vector2[steps];
         for (var i = 0; i < steps; i++)
         {
             var (sin, cos) = MathF.SinCos(i * MathF.Tau / steps);
-            points[i] = center + new Vector2(cos * radius.X, sin * radius.Y);
+            var (x, y) = (cos * radius.X, sin * radius.Y);
+            points[i] = center + new Vector2((x * tiltCos) - (y * tiltSin), (x * tiltSin) + (y * tiltCos));
         }
 
         dl.AddConvexPolyFilled(ref points[0], steps, fill);

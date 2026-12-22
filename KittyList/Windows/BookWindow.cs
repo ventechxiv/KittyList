@@ -99,6 +99,14 @@ public sealed class BookWindow : Window
             this.SoftText(birthday != null ? $"It's {birthday.Name}'s birthday today!" : this.Config.TotalPets > 0 ? $"{this.greeting}  ({this.Config.TotalPets} pets given)" : this.greeting);
         }
 
+        // The calendar button sits at the top right, next to the title.
+        var below = ImGui.GetCursorScreenPos();
+        var calendar = new Vector2(92, 28) * Scale;
+        ImGui.SetCursorScreenPos(new Vector2(start.X + ImGui.GetContentRegionAvail().X - calendar.X, start.Y));
+        if (ImGui.Button("Birthdays", calendar)) this.plugin.ToggleCalendar();
+        Tip("Open the birthday calendar");
+        ImGui.SetCursorScreenPos(below);
+
         this.DrawShortcuts();
         ImGui.Spacing();
     }
@@ -186,6 +194,12 @@ public sealed class BookWindow : Window
         if (ImGui.Selectable(this.Config.ChatMeows ? "Turn off chat meows" : "Turn on chat meows"))
         {
             this.Config.ChatMeows = !this.Config.ChatMeows;
+            this.Config.Save();
+        }
+
+        if (ImGui.Selectable(this.Config.BirthdayAlerts ? "Turn off birthday pop-ups" : "Turn on birthday pop-ups"))
+        {
+            this.Config.BirthdayAlerts = !this.Config.BirthdayAlerts;
             this.Config.Save();
         }
     }
@@ -342,6 +356,9 @@ public sealed class BookWindow : Window
     {
         using var popup = ImRaii.Popup("menu");
         if (!popup.Success) return;
+        if (card.Kind is CardKind.Friend or CardKind.FreeCompany && this.plugin.IsSameDataCenter(card) && ImGui.Selectable("Go through the ward"))
+            this.plugin.GoThroughWard(card);
+
         if (ImGui.Selectable("Copy paw code"))
         {
             ImGui.SetClipboardText(AddressText.ToCode(card));
@@ -380,6 +397,14 @@ public sealed class BookWindow : Window
         this.StartEditing(card);
         this.plugin.FindHouseOfTarget(card);
         return true;
+    }
+
+    /// <summary>Opens the book with only this kitty showing. Leaves the editor alone if it's open.</summary>
+    public void Find(KittyCard card)
+    {
+        this.IsOpen = true;
+        this.filter = null;
+        this.search = card.Name;
     }
 
     private void AddTarget()
@@ -464,7 +489,7 @@ public sealed class BookWindow : Window
         ImGui.SetNextItemWidth(field);
         this.EnumCombo("Kind", card.Kind, Enum.GetValues<CardKind>(), Labels.Of, v => card.Kind = v);
         ImGui.SetNextItemWidth(field);
-        this.EnumCombo("Fur", card.Coat, Enum.GetValues<Coat>(), Labels.Of, v => card.Coat = v);
+        this.EnumCombo("Look", card.Coat, Enum.GetValues<Coat>(), Labels.Of, v => card.Coat = v);
         ImGui.SetNextItemWidth(field);
         this.DrawAccessoryCombo(card);
 

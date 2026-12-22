@@ -23,6 +23,8 @@ A kitty address book for FINAL FANTASY XIV. Every house gets its own cat, and cl
 | `/kitty add` | Add the friend you're targeting, with their address if the game shares it |
 | `/kitty save Miso` | Save the plot you're standing on |
 | `/kitty stop` | Cancel the trip |
+| `/kitty calendar` | Birthday calendar |
+| `/kitty birthdays` | Today's birthdays |
 | `/kitty changelog` | What's new |
 
 `/kittylist` works too.
@@ -32,6 +34,15 @@ A kitty address book for FINAL FANTASY XIV. Every house gets its own cat, and cl
 Target someone on your friend list and click **Add target**. KittyList opens the game's own Estate Teleportation window
 for a moment, reads the address, and closes it. It works best when you're both on their home world, and only with the
 English game client. Otherwise, fill in the address yourself.
+
+## How Pounce travels
+
+For someone on your friend list, Pounce uses the friend list's Estate Teleportation, so you arrive right at their house.
+The game charges the usual teleport fee, and your friend has to allow estate teleports. It finds them by the name on the
+card, or by their character name if you used **Add target**, so you can rename those cards freely.
+
+Everything else, and any trip to another data center, goes to the ward and walks to the plot. To do that for a friend too,
+right-click their card and pick **Go through the ward**.
 
 ## Accessories
 
@@ -46,6 +57,13 @@ Visit a house to raise its purr level. Each level unlocks one accessory, which y
 | 50 | Purrfect bestie | Tiny crown |
 
 On a kitty's birthday, the party hat replaces whatever is on its head.
+
+## Birthdays
+
+Set a birthday under **Edit**. The first time you log in that day, a little party pops up with a button to go visit.
+You can turn it off under **More**.
+
+The **Birthdays** button opens a calendar with every kitty on their day. Click one to find their card.
 
 ## Privacy
 

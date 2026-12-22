@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.1.0.0 — December 2026
+
+- **Pounce!** now teleports straight to a friend's house, like Estate Teleportation on the friend list. No more
+  running through the ward.
+- If they live on another world of your data center, you go to that world first and then teleport.
+- Right-click a friend's card and pick **Go through the ward** for the old way.
+- A birthday party pops up when you log in on a kitty's birthday, with a button to go visit. Set birthdays under Edit,
+  see today's again with `/kitty birthdays`, or turn it off under More.
+- A cat-shaped **birthday calendar**, with every kitty sitting on their day. Flip months with the arrows or mouse wheel.
+  Open it with the Birthdays button or `/kitty calendar`.
+- New looks for a card: a **bunny** and a **lizard**, for our Viera and Au Ra friends. **Add target** picks
+  them for you, or choose one with Look, under Edit.
+- Trips to another data center, and to places that aren't a friend's, still go through the ward.
+
 ## 1.0.1.0 — December 2026
 
 - **Zoomies!** now only picks from your friends, not FC houses, venues or your own places.

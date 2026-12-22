@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Game.Command;
@@ -23,6 +25,7 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static IDataManager DataManager { get; private set; } = null!;
     [PluginService] internal static ITargetManager Targets { get; private set; } = null!;
     [PluginService] internal static IGameGui GameGui { get; private set; } = null!;
+    [PluginService] internal static ICondition Condition { get; private set; } = null!;
     [PluginService] internal static IFramework Framework { get; private set; } = null!;
     [PluginService] internal static IChatGui Chat { get; private set; } = null!;
     [PluginService] internal static IPluginLog Log { get; private set; } = null!;
@@ -35,10 +38,18 @@ public sealed class Plugin : IDalamudPlugin
     private readonly WindowSystem windows = new("KittyList");
     private readonly BookWindow book;
     private readonly WhatsNewWindow whatsNew;
+    private readonly BirthdayWindow birthdays;
+    private readonly CalendarWindow calendar;
     private readonly Random random = new();
     private DateTime nextCheckUtc;
     private DateTime travelStartedUtc;
     private Guid? standingAt;
+
+    // A friend to teleport to once we reach their world, and the friend we're teleporting to right now.
+    private KittyCard? friendAfterWorldTrip;
+    private KittyCard? teleportingToFriend;
+    private DateTime idleSinceUtc;
+    private bool sawLoadingScreen;
 
     public Configuration Config { get; }
     public Lifestream Lifestream { get; }
@@ -64,6 +75,10 @@ public sealed class Plugin : IDalamudPlugin
 
         this.book = new BookWindow(this);
         this.windows.AddWindow(this.book);
+        this.birthdays = new BirthdayWindow(this);
+        this.windows.AddWindow(this.birthdays);
+        this.calendar = new CalendarWindow(this.Config, this.book.Find);
+        this.windows.AddWindow(this.calendar);
         this.whatsNew = new WhatsNewWindow(this.Config);
         this.windows.AddWindow(this.whatsNew);
         this.whatsNew.ShowIfUpdated(typeof(Plugin).Assembly.GetName().Version ?? new Version(1, 0));
@@ -72,7 +87,7 @@ public sealed class Plugin : IDalamudPlugin
         {
             CommandManager.AddHandler(name, new CommandInfo(this.OnCommand)
             {
-                HelpMessage = "Open KittyList. Add a friend's name to pounce there, or: home, fc, apartment, zoomies, add (your targeted friend), save <name>, stop, changelog.",
+                HelpMessage = "Open KittyList. Add a friend's name to pounce there, or: home, fc, apartment, zoomies, add (your targeted friend), save <name>, stop, calendar, birthdays, changelog.",
                 ShowInHelp = name == CommandNames[0],
             });
         }
@@ -113,7 +128,49 @@ public sealed class Plugin : IDalamudPlugin
     public void PounceNow(KittyCard card)
     {
         this.AwaitingConfirm = null;
+        if (!this.ReadyToTravel()) return;
+        if (this.standingAt == card.Id)
+        {
+            this.Say($"You're already at {card.Name}'s place!");
+            return;
+        }
+
+        var here = PlayerState.CurrentWorld.RowId;
+        if (!this.IsSameDataCenter(card) || this.FriendHouses.TeleportCommand(card) == null)
+        {
+            this.GoThroughWard(card);
+        }
+        else if (card.World == here)
+        {
+            this.TeleportToFriend(card);
+        }
+        else if (this.Lifestream.ChangeWorld(card.World))
+        {
+            // Estate teleports only work on the friend's own world, so go there first.
+            this.BeginTrip(card.Name);
+            this.friendAfterWorldTrip = card;
+        }
+    }
+
+    /// <summary>Travels to the saved address: teleport to the ward, then walk to the plot.</summary>
+    public void GoThroughWard(KittyCard card)
+    {
         if (this.ReadyToTravel() && this.Lifestream.GoTo(card)) this.BeginTrip(card.Name);
+    }
+
+    /// <summary>Straight to the house, like Estate Teleportation on the friend list.</summary>
+    private void TeleportToFriend(KittyCard card)
+    {
+        if (this.FriendHouses.TeleportCommand(card) is not { } command)
+        {
+            this.GoThroughWard(card);
+            return;
+        }
+
+        this.FriendHouses.Reset();
+        if (!this.Lifestream.Command(command)) return;
+        this.BeginTrip(card.Name);
+        this.teleportingToFriend = card;
     }
 
     public void GoHome() => this.Shortcut(this.Lifestream.GoHome, "home");
@@ -134,7 +191,7 @@ public sealed class Plugin : IDalamudPlugin
     public void StopTravel()
     {
         this.Lifestream.Stop();
-        this.TravellingTo = null;
+        this.EndTrip();
     }
 
     private void Shortcut(Func<bool> go, string label)
@@ -145,8 +202,43 @@ public sealed class Plugin : IDalamudPlugin
     private void BeginTrip(string label)
     {
         this.TravellingTo = label;
-        this.travelStartedUtc = DateTime.UtcNow;
+        this.travelStartedUtc = this.idleSinceUtc = DateTime.UtcNow;
+        this.friendAfterWorldTrip = null;
+        this.teleportingToFriend = null;
+        this.sawLoadingScreen = false;
     }
+
+    private void EndTrip()
+    {
+        this.TravellingTo = null;
+        this.friendAfterWorldTrip = null;
+        this.teleportingToFriend = null;
+    }
+
+    /// <summary>Notices when a trip is over, and starts the second half of trips to a friend on another world.</summary>
+    private void FollowTrip(DateTime now)
+    {
+        // Give Lifestream a few seconds to start before deciding the trip is over.
+        if (this.TravellingTo == null || now - this.travelStartedUtc < TimeSpan.FromSeconds(4)) return;
+        if (this.Lifestream.IsBusy())
+        {
+            this.idleSinceUtc = now;
+            return;
+        }
+
+        if (this.friendAfterWorldTrip is { } friend)
+        {
+            if (PlayerState.IsLoaded && PlayerState.CurrentWorld.RowId == friend.World && !IsLoading()) this.TeleportToFriend(friend);
+            else if (now - this.idleSinceUtc > TimeSpan.FromSeconds(20)) this.EndTrip();
+            return;
+        }
+
+        if (this.teleportingToFriend is { } missed && !this.sawLoadingScreen)
+            this.Say($"I couldn't teleport straight to {missed.Name}'s house. Right-click their card and pick \"Go through the ward\" to try it that way.");
+        this.EndTrip();
+    }
+
+    private static bool IsLoading() => Condition[ConditionFlag.BetweenAreas] || Condition[ConditionFlag.BetweenAreas51];
 
     private bool ReadyToTravel()
     {
@@ -156,6 +248,8 @@ public sealed class Plugin : IDalamudPlugin
         else return true;
         return false;
     }
+
+    public bool IsSameDataCenter(KittyCard card) => PlayerState.IsLoaded && this.DataCenterOf(card.World) == this.DataCenterOf(PlayerState.CurrentWorld.RowId);
 
     private uint DataCenterOf(uint world) => this.Worlds.FirstOrDefault(w => w.Id == world)?.DataCenterId ?? 0;
 
@@ -193,13 +287,14 @@ public sealed class Plugin : IDalamudPlugin
         }
 
         var world = target.HomeWorld.RowId;
-        if (this.Config.Cards.Any(c => c.World == world && c.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+        if (this.Config.Cards.Any(c => c.World == world && (c.Name.Equals(name, StringComparison.OrdinalIgnoreCase) || c.FriendName.Equals(name, StringComparison.OrdinalIgnoreCase))))
         {
             problem = $"{name} is already in your book.";
             return null;
         }
 
-        return new KittyCard { Name = name, World = world, Coat = this.RandomCoat() };
+        var look = Labels.LookForRace(target.Customize[(int)CustomizeIndex.Race]) ?? this.RandomCoat();
+        return new KittyCard { Name = name, FriendName = name, World = world, Coat = look };
     }
 
     /// <summary>Asks the game where the targeted friend lives, and fills in the card when it answers.</summary>
@@ -209,7 +304,8 @@ public sealed class Plugin : IDalamudPlugin
         this.FriendHouses.Look(card, id);
     }
 
-    public Coat RandomCoat() => Enum.GetValues<Coat>()[this.random.Next(Enum.GetValues<Coat>().Length)];
+    /// <summary>Always a kitty. Add target gives Viera a bunny and Au Ra a lizard instead.</summary>
+    public Coat RandomCoat() => (Coat)this.random.Next((int)Coat.Cream + 1);
 
     /// <summary>Brings in houses from Lifestream's own address book, skipping any already here.</summary>
     public int ImportFromLifestream()
@@ -234,15 +330,15 @@ public sealed class Plugin : IDalamudPlugin
     private void OnUpdate(IFramework framework)
     {
         this.FriendHouses.Update();
+        if (this.teleportingToFriend != null && IsLoading()) this.sawLoadingScreen = true;
 
         var now = DateTime.UtcNow;
         if (now < this.nextCheckUtc) return;
         this.nextCheckUtc = now.AddSeconds(2);
 
-        // Give Lifestream a few seconds to start before deciding the trip is over.
-        if (this.TravellingTo != null && now - this.travelStartedUtc > TimeSpan.FromSeconds(4) && !this.Lifestream.IsBusy())
-            this.TravellingTo = null;
+        this.FollowTrip(now);
 
+        this.CheckBirthdays();
         if (!PlayerState.IsLoaded || !this.Lifestream.Available) return;
 
         var world = PlayerState.CurrentWorld.RowId;
@@ -272,6 +368,34 @@ public sealed class Plugin : IDalamudPlugin
         this.Config.Save();
     }
 
+    // ---- birthdays ---------------------------------------------------------------------------------
+
+    /// <summary>Throws the party once a day, as soon as you're logged in and out of the loading screen.</summary>
+    private void CheckBirthdays()
+    {
+        var today = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        if (!this.Config.BirthdayAlerts || this.Config.LastBirthdayAlert == today || !PlayerState.IsLoaded) return;
+        if (IsLoading() || Condition[ConditionFlag.InCombat] || Condition[ConditionFlag.BoundByDuty]) return;
+
+        var kitties = this.BirthdaysToday();
+        if (kitties.Count == 0) return;
+        this.Config.LastBirthdayAlert = today;
+        this.Config.Save();
+        this.birthdays.Celebrate(kitties);
+        if (this.Config.ChatMeows) this.Say($"Mrrp! It's {string.Join(" and ", kitties.Select(c => c.Name))}'s birthday today. Happy birthday!");
+    }
+
+    public void ToggleCalendar() => this.calendar.Toggle();
+
+    private void ShowBirthdays()
+    {
+        var kitties = this.BirthdaysToday();
+        if (kitties.Count == 0) this.Say("No birthdays today. You can add them under Edit.");
+        this.birthdays.Celebrate(kitties);
+    }
+
+    private List<KittyCard> BirthdaysToday() => this.Config.Cards.Where(c => c.IsBirthday(DateTime.Today)).ToList();
+
     // ---- chat --------------------------------------------------------------------------------------
 
     public void Say(string message) => Chat.Print(message, "KittyList");
@@ -288,6 +412,8 @@ public sealed class Plugin : IDalamudPlugin
             case "zoomies": this.Zoomies(); return;
             case "stop": this.StopTravel(); return;
             case "add": this.AddTarget(); return;
+            case "birthdays": this.ShowBirthdays(); return;
+            case "calendar": this.ToggleCalendar(); return;
             case "changelog": this.whatsNew.ShowAll(); return;
         }
 
