@@ -41,6 +41,8 @@ For someone on your friend list, Pounce uses the friend list's Estate Teleportat
 The game charges the usual teleport fee, and your friend has to allow estate teleports. It finds them by the name on the
 card, or by their character name if you used **Add target**, so you can rename those cards freely.
 
+If it can't teleport to a friend, it tells you why and stays put.
+
 Everything else, and any trip to another data center, goes to the ward and walks to the plot. To do that for a friend too,
 right-click their card and pick **Go through the ward**.
 

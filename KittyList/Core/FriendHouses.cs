@@ -40,21 +40,31 @@ public sealed unsafe class FriendHouses(IGameGui gui, IPluginLog log)
     public string? TeleportCommand(KittyCard friendCard)
     {
         var list = InfoProxyFriendList.Instance();
-        if (list == null || !FriendListWorks()) return null;
+        if (list == null || !this.FriendListWorks) return null;
         var friends = new List<FriendEntry>();
         foreach (ref readonly var f in list->CharDataSpan) friends.Add(new FriendEntry(f.NameString, f.HomeWorld));
         return FriendTeleport.CommandFor(friendCard, friends);
     }
 
     /// <summary>The game switches the friend list off at times, for example while visiting another data center.</summary>
-    private static bool FriendListWorks() => ActionManager.Instance()->GetActionStatus(ActionType.MainCommand, FriendListCommand) == 0;
+    public bool FriendListWorks => ActionManager.Instance()->GetActionStatus(ActionType.MainCommand, FriendListCommand) == 0;
+
+    /// <summary>How many friends the game has loaded so far.</summary>
+    public int FriendsLoaded => InfoProxyFriendList.Instance() is var list && list != null ? (int)list->EntryCount : 0;
+
+    /// <summary>Asks the game to load the friend list, the same as opening it does. It can be empty until then.</summary>
+    public void LoadFriendList()
+    {
+        var list = InfoProxyFriendList.Instance();
+        if (list != null) list->RequestData();
+    }
 
     /// <summary>Looks up the friend's houses and fills in <paramref name="newCard"/> when the game answers.</summary>
     public void Look(KittyCard newCard, ulong contentId)
     {
         this.Reset();
         var agent = AgentFriendlist.Instance();
-        if (contentId == 0 || agent == null || !FriendListWorks())
+        if (contentId == 0 || agent == null || !this.FriendListWorks)
         {
             this.Status = "Can't look up their house right now, so please fill it in below.";
             return;

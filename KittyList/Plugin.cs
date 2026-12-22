@@ -47,6 +47,13 @@ public sealed class Plugin : IDalamudPlugin
 
     // A friend to teleport to once we reach their world, and the friend we're teleporting to right now.
     private KittyCard? friendAfterWorldTrip;
+
+    // The friend we're looking up on the friend list before teleporting.
+    private KittyCard? findingFriend;
+    private DateTime findingSinceUtc;
+    private DateTime friendsChangedUtc;
+    private DateTime nextFindUtc;
+    private int friendsSeen;
     private KittyCard? teleportingToFriend;
     private DateTime idleSinceUtc;
     private bool sawLoadingScreen;
@@ -135,20 +142,54 @@ public sealed class Plugin : IDalamudPlugin
             return;
         }
 
-        var here = PlayerState.CurrentWorld.RowId;
-        if (!this.IsSameDataCenter(card) || this.FriendHouses.TeleportCommand(card) == null)
+        if (card.Kind is CardKind.Friend or CardKind.FreeCompany && this.IsSameDataCenter(card)) this.FindFriend(card);
+        else this.GoThroughWard(card);
+    }
+
+    /// <summary>First step of an estate teleport. The game may still have to load the friend list, so this takes a moment.</summary>
+    private void FindFriend(KittyCard card)
+    {
+        this.FriendHouses.Reset();
+        this.BeginTrip(card.Name);
+        this.findingFriend = card;
+        this.findingSinceUtc = this.friendsChangedUtc = DateTime.UtcNow;
+        this.friendsSeen = this.FriendHouses.FriendsLoaded;
+        if (this.FriendHouses.TeleportCommand(card) == null) this.FriendHouses.LoadFriendList();
+    }
+
+    private void KeepFindingFriend(DateTime now)
+    {
+        if (this.findingFriend is not { } card || now < this.nextFindUtc) return;
+        this.nextFindUtc = now.AddSeconds(0.1);
+
+        // Wait until the list stops growing, so we never mix up two friends with similar names.
+        var loaded = this.FriendHouses.FriendsLoaded;
+        if (loaded != this.friendsSeen)
         {
-            this.GoThroughWard(card);
+            this.friendsSeen = loaded;
+            this.friendsChangedUtc = now;
         }
-        else if (card.World == here)
+
+        if (now - this.friendsChangedUtc < TimeSpan.FromSeconds(0.5)) return;
+        if (this.FriendHouses.TeleportCommand(card) is { } command)
         {
-            this.TeleportToFriend(card);
+            this.TeleportToFriend(card, command);
         }
-        else if (this.Lifestream.ChangeWorld(card.World))
+        else if (now - this.findingSinceUtc > TimeSpan.FromSeconds(6))
         {
-            // Estate teleports only work on the friend's own world, so go there first.
-            this.BeginTrip(card.Name);
-            this.friendAfterWorldTrip = card;
+            Log.Information($"No estate teleport: {loaded} friends loaded, friend list usable: {this.FriendHouses.FriendListWorks}, card kind: {card.Kind}");
+            this.EndTrip();
+            if (card.Kind == CardKind.FreeCompany && loaded > 0)
+            {
+                // The card is probably named after the FC, not a friend.
+                this.GoThroughWard(card);
+                return;
+            }
+
+            this.Say(!this.FriendHouses.FriendListWorks ? "The friend list can't be used right now, so I can't teleport to friends."
+                : loaded == 0 ? "Your friend list hasn't loaded. Open it once, then pounce again."
+                : $"I can't find {card.Name} on your friend list. The card needs their full character name and home world.");
+            this.Say("To go there on foot instead, right-click their card and pick \"Go through the ward\".");
         }
     }
 
@@ -159,18 +200,20 @@ public sealed class Plugin : IDalamudPlugin
     }
 
     /// <summary>Straight to the house, like Estate Teleportation on the friend list.</summary>
-    private void TeleportToFriend(KittyCard card)
+    private void TeleportToFriend(KittyCard card, string command)
     {
-        if (this.FriendHouses.TeleportCommand(card) is not { } command)
+        this.BeginTrip(card.Name);
+        if (card.World != PlayerState.CurrentWorld.RowId)
         {
-            this.GoThroughWard(card);
+            // Estate teleports only work on the friend's own world, so go there first.
+            if (this.Lifestream.ChangeWorld(card.World)) this.friendAfterWorldTrip = card;
+            else this.EndTrip();
             return;
         }
 
-        this.FriendHouses.Reset();
-        if (!this.Lifestream.Command(command)) return;
-        this.BeginTrip(card.Name);
-        this.teleportingToFriend = card;
+        Log.Information("Asking Lifestream for an estate teleport");
+        if (this.Lifestream.Command(command)) this.teleportingToFriend = card;
+        else this.EndTrip();
     }
 
     public void GoHome() => this.Shortcut(this.Lifestream.GoHome, "home");
@@ -203,6 +246,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         this.TravellingTo = label;
         this.travelStartedUtc = this.idleSinceUtc = DateTime.UtcNow;
+        this.findingFriend = null;
         this.friendAfterWorldTrip = null;
         this.teleportingToFriend = null;
         this.sawLoadingScreen = false;
@@ -211,6 +255,7 @@ public sealed class Plugin : IDalamudPlugin
     private void EndTrip()
     {
         this.TravellingTo = null;
+        this.findingFriend = null;
         this.friendAfterWorldTrip = null;
         this.teleportingToFriend = null;
     }
@@ -219,7 +264,7 @@ public sealed class Plugin : IDalamudPlugin
     private void FollowTrip(DateTime now)
     {
         // Give Lifestream a few seconds to start before deciding the trip is over.
-        if (this.TravellingTo == null || now - this.travelStartedUtc < TimeSpan.FromSeconds(4)) return;
+        if (this.TravellingTo == null || this.findingFriend != null || now - this.travelStartedUtc < TimeSpan.FromSeconds(4)) return;
         if (this.Lifestream.IsBusy())
         {
             this.idleSinceUtc = now;
@@ -228,7 +273,7 @@ public sealed class Plugin : IDalamudPlugin
 
         if (this.friendAfterWorldTrip is { } friend)
         {
-            if (PlayerState.IsLoaded && PlayerState.CurrentWorld.RowId == friend.World && !IsLoading()) this.TeleportToFriend(friend);
+            if (PlayerState.IsLoaded && PlayerState.CurrentWorld.RowId == friend.World && !IsLoading()) this.FindFriend(friend);
             else if (now - this.idleSinceUtc > TimeSpan.FromSeconds(20)) this.EndTrip();
             return;
         }
@@ -334,6 +379,7 @@ public sealed class Plugin : IDalamudPlugin
         if (this.teleportingToFriend != null && IsLoading()) this.sawLoadingScreen = true;
 
         var now = DateTime.UtcNow;
+        this.KeepFindingFriend(now);
         if (now < this.nextCheckUtc) return;
         this.nextCheckUtc = now.AddSeconds(2);
 
