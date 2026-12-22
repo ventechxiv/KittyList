@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.1.0 — December 2026
+
+- Fixed **Pounce!** running through the ward when the game hadn't loaded your friend list yet. It now loads the list
+  first, then teleports straight to the house.
+- If a friend can't be teleported to, Pounce tells you why instead of running there. **Go through the ward** is still
+  on the right-click menu.
+
 ## 1.2.0.0 — December 2026
 
 - More colors! New kitties: **Chocolate**, **Lilac** and **Strawberry**.
