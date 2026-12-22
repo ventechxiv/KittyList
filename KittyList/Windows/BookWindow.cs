@@ -114,7 +114,7 @@ public sealed class BookWindow : Window
         if (ImGui.Button("Apartment", button)) this.plugin.GoToApartment();
         ImGui.SameLine();
         if (this.AccentButton("Zoomies!", button)) this.plugin.Zoomies();
-        Tip("Pounce to a random house on this data center");
+        Tip("Pounce to a random friend on this data center");
     }
 
     private void DrawLifestreamHelp()

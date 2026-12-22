@@ -31,6 +31,14 @@ public class CoreTests
     [InlineData("Plot 5, 31st Ward, Mist")]
     public void IgnoresEverythingElse(string line) => Assert.Equal("", Read(line));
 
+    [Fact]
+    public void FriendsStayFriendsAtTheirFcHouse()
+    {
+        var card = new KittyCard();
+        EstateText.Read(["Free Company Estate", "Plot 60, 30th Ward, Empyreum (Large)"])[0].ApplyTo(card);
+        Assert.Equal((CardKind.Friend, District.Empyreum, 30, 60), (card.Kind, card.District, card.Ward, card.Plot));
+    }
+
     [Theory]
     [InlineData(Accessory.Bow, 1)]
     [InlineData(Accessory.BellCollar, 5)]

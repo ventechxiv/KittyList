@@ -19,7 +19,7 @@ A kitty address book for FINAL FANTASY XIV. Every house gets its own cat, and cl
 | `/kitty` | Open or close the book |
 | `/kitty miso` | Pounce to a friend (part of the name is enough) |
 | `/kitty home`, `fc`, `apartment` | Your own places |
-| `/kitty zoomies` | A random house on this data center |
+| `/kitty zoomies` | A random friend's house on this data center |
 | `/kitty add` | Add the friend you're targeting, with their address if the game shares it |
 | `/kitty save Miso` | Save the plot you're standing on |
 | `/kitty stop` | Cancel the trip |

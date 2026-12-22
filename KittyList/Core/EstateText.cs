@@ -11,7 +11,8 @@ public sealed record Estate(EstateKind Kind, District District, int Ward, bool I
 {
     public void ApplyTo(KittyCard card)
     {
-        card.Kind = this.Kind == EstateKind.FreeCompany ? CardKind.FreeCompany : CardKind.Friend;
+        // Still a friend's card, even when the address is their FC house.
+        card.Kind = CardKind.Friend;
         card.District = this.District;
         card.Ward = this.Ward;
         card.IsApartment = this.IsApartment;
