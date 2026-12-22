@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="KittyList/KittyList.csproj" />
+  <Project Path="tests/KittyList.Tests/KittyList.Tests.csproj" />
+</Solution>

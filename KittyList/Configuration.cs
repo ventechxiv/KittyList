@@ -1,0 +1,21 @@
+using System;
+using System.Collections.Generic;
+using Dalamud.Configuration;
+using KittyList.Core;
+
+namespace KittyList;
+
+public enum ThemeName { StrawberryMilk, MatchaCat, MidnightZoomies }
+
+[Serializable]
+public class Configuration : IPluginConfiguration
+{
+    public int Version { get; set; } = 1;
+    public List<KittyCard> Cards { get; set; } = [];
+    public ThemeName Theme { get; set; } = ThemeName.StrawberryMilk;
+    public bool ChatMeows { get; set; } = true;
+    public int TotalPets { get; set; }
+    public string LastSeenChangelog { get; set; } = "";
+
+    public void Save() => Plugin.PluginInterface.SavePluginConfig(this);
+}
