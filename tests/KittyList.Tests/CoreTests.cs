@@ -40,6 +40,65 @@ public class CoreTests
     }
 
     [Theory]
+    [InlineData(12, 21, "2026-12-21", true)]
+    [InlineData(12, 21, "2026-12-22", false)]
+    [InlineData(2, 29, "2027-02-28", true)]
+    [InlineData(2, 29, "2028-02-28", false)]
+    [InlineData(2, 29, "2028-02-29", true)]
+    [InlineData(2, 28, "2027-02-28", true)]
+    [InlineData(0, 0, "2026-12-21", false)]
+    public void BirthdaysAreOnTheRightDay(int month, int day, string today, bool expected) =>
+        Assert.Equal(expected, new KittyCard { BirthMonth = month, BirthDay = day }.IsBirthday(DateTime.Parse(today, System.Globalization.CultureInfo.InvariantCulture)));
+
+    [Theory]
+    [InlineData(12, 21, "2026-12-21", "2026-12-21")]
+    [InlineData(12, 20, "2026-12-21", "2027-12-20")]
+    [InlineData(1, 5, "2026-12-21", "2027-01-05")]
+    [InlineData(2, 29, "2026-12-21", "2027-02-28")]
+    [InlineData(2, 29, "2027-03-01", "2028-02-29")]
+    [InlineData(0, 0, "2026-12-21", null)]
+    public void FindsTheNextBirthday(int month, int day, string today, string? expected) =>
+        Assert.Equal(expected, new KittyCard { BirthMonth = month, BirthDay = day }.NextBirthday(DateTime.Parse(today, System.Globalization.CultureInfo.InvariantCulture))?.ToString("yyyy-MM-dd"));
+
+    [Theory]
+    [InlineData(0, Coat.OrangeTabby)]
+    [InlineData(7, Coat.Cream)]
+    [InlineData(8, Coat.Bunny)]
+    [InlineData(9, Coat.Lizard)]
+    [InlineData(99, Coat.OrangeTabby)]
+    public void SavedLooksKeepTheirNumbers(int saved, Coat expected)
+    {
+        var card = new KittyCard { Coat = (Coat)saved };
+        card.Tidy();
+        Assert.Equal(expected, card.Coat);
+    }
+
+    [Theory]
+    [InlineData(4, null)]
+    [InlineData(6, Coat.Lizard)]
+    [InlineData(7, null)]
+    [InlineData(8, Coat.Bunny)]
+    public void AuRaAreLizardsAndVieraAreBunnies(byte race, Coat? expected) => Assert.Equal(expected, Labels.LookForRace(race));
+
+    private static readonly FriendEntry[] Friends =
+        [new("Miso Tan", 63), new("Miso Tanaka", 63), new("Luna Moon", 63), new("Mochi Bean", 40), new("Mochi Bean", 63), new("Kit Tan", 63), new("Kit Ta", 63)];
+
+    [Theory]
+    [InlineData("Miso Tanaka", "", EstateKind.Private, CardKind.Friend, false, "fh Miso Tanaka")]
+    [InlineData("Bestie", "Miso Tanaka", EstateKind.FreeCompany, CardKind.Friend, false, "ff Miso Tanaka")]
+    [InlineData("miso tan", "", EstateKind.Unknown, CardKind.Friend, false, "f Miso Tan")]
+    [InlineData("Miso Tan", "", EstateKind.Unknown, CardKind.Friend, true, "fa Miso Tan")]
+    [InlineData("Miso Tan", "", EstateKind.Unknown, CardKind.FreeCompany, false, "ff Miso Tan")]
+    [InlineData("Mochi Bean", "", EstateKind.Private, CardKind.Friend, false, "fh Mochi Bean")]
+    [InlineData("Luna Moon", "", EstateKind.Private, CardKind.Friend, false, "fh Luna Moo")]
+    [InlineData("Kit Ta", "", EstateKind.Private, CardKind.Friend, false, null)] // Lifestream would pick Kit Tan
+    [InlineData("Stranger", "", EstateKind.Private, CardKind.Friend, false, null)]
+    [InlineData("Miso Tan", "", EstateKind.Private, CardKind.Venue, false, null)]
+    [InlineData("Miso Tan", "", EstateKind.Private, CardKind.Mine, false, null)]
+    public void PounceAsksForTheRightFriend(string name, string friendName, EstateKind estate, CardKind kind, bool apartment, string? command) =>
+        Assert.Equal(command, FriendTeleport.CommandFor(new KittyCard { Name = name, FriendName = friendName, FriendEstate = estate, Kind = kind, IsApartment = apartment, World = 63 }, Friends));
+
+    [Theory]
     [InlineData(Accessory.Bow, 1)]
     [InlineData(Accessory.BellCollar, 5)]
     [InlineData(Accessory.Scarf, 15)]
@@ -63,11 +122,12 @@ public class CoreTests
     [Fact]
     public void PawCodesKeepPrivateThingsPrivate()
     {
-        var card = new KittyCard { Name = "Miso", Note = "secret", World = 63, Ward = 5, Plot = 32, Visits = 777, BirthMonth = 2, BirthDay = 3, Accessory = Accessory.Scarf };
+        var card = new KittyCard { Name = "Miso", Note = "secret", World = 63, Ward = 5, Plot = 32, Visits = 777, BirthMonth = 2, BirthDay = 3, Accessory = Accessory.Scarf, FriendName = "Real Name" };
         var code = AddressText.ToCode(card);
         var json = Encoding.UTF8.GetString(Convert.FromBase64String(code[5..]));
         Assert.DoesNotContain("secret", json);
         Assert.DoesNotContain("777", json);
+        Assert.DoesNotContain("Real Name", json);
         Assert.True(AddressText.TryReadCode(code, out var copy));
         Assert.True(copy.SameAddress(card));
         Assert.Equal((0, 0, "", Accessory.None), (copy.Visits, copy.BirthMonth, copy.Note, copy.Accessory));

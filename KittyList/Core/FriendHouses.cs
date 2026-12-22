@@ -5,6 +5,7 @@ using Dalamud.Plugin.Services;
 using Dalamud.Utility;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
+using FFXIVClientStructs.FFXIV.Client.UI.Info;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 
 namespace KittyList.Core;
@@ -35,12 +36,25 @@ public sealed unsafe class FriendHouses(IGameGui gui, IPluginLog log)
 
     public List<Estate> Found { get; private set; } = [];
 
+    /// <summary>The Lifestream command that teleports to this friend's house, or null if that isn't possible right now.</summary>
+    public string? TeleportCommand(KittyCard friendCard)
+    {
+        var list = InfoProxyFriendList.Instance();
+        if (list == null || !FriendListWorks()) return null;
+        var friends = new List<FriendEntry>();
+        foreach (ref readonly var f in list->CharDataSpan) friends.Add(new FriendEntry(f.NameString, f.HomeWorld));
+        return FriendTeleport.CommandFor(friendCard, friends);
+    }
+
+    /// <summary>The game switches the friend list off at times, for example while visiting another data center.</summary>
+    private static bool FriendListWorks() => ActionManager.Instance()->GetActionStatus(ActionType.MainCommand, FriendListCommand) == 0;
+
     /// <summary>Looks up the friend's houses and fills in <paramref name="newCard"/> when the game answers.</summary>
     public void Look(KittyCard newCard, ulong contentId)
     {
         this.Reset();
         var agent = AgentFriendlist.Instance();
-        if (contentId == 0 || agent == null || ActionManager.Instance()->GetActionStatus(ActionType.MainCommand, FriendListCommand) != 0)
+        if (contentId == 0 || agent == null || !FriendListWorks())
         {
             this.Status = "Can't look up their house right now, so please fill it in below.";
             return;

@@ -18,7 +18,8 @@ public enum District
 
 public enum CardKind { Friend, FreeCompany, Venue, Mine }
 
-public enum Coat { OrangeTabby, Tuxedo, Calico, Siamese, Grey, Snow, Void, Cream }
+/// <summary>Who is on the card. Saved by number, so add new ones at the end.</summary>
+public enum Coat { OrangeTabby, Tuxedo, Calico, Siamese, Grey, Snow, Void, Cream, Bunny, Lizard }
 
 /// <summary>One is unlocked at each purr level. Saved by number, so add new ones at the end.</summary>
 public enum Accessory { None, Bow, BellCollar, Scarf, FlowerCrown, TinyCrown }
@@ -33,6 +34,10 @@ public class KittyCard
     public Coat Coat { get; set; } = Coat.OrangeTabby;
     public Accessory Accessory { get; set; } = Accessory.None;
     public bool Favourite { get; set; }
+
+    /// <summary>The friend's full character name, so Pounce still works after the card is renamed. Empty if unknown.</summary>
+    public string FriendName { get; set; } = "";
+    public EstateKind FriendEstate { get; set; } = EstateKind.Unknown;
 
     public uint World { get; set; }
     public District District { get; set; } = District.Mist;
@@ -53,13 +58,27 @@ public class KittyCard
         this.World == o.World && this.District == o.District && this.Ward == o.Ward && this.IsApartment == o.IsApartment
         && (this.IsApartment ? this.Apartment == o.Apartment && this.Subdivision == o.Subdivision : this.Plot == o.Plot);
 
-    public bool IsBirthday(DateTime today) => this.BirthMonth == today.Month && this.BirthDay == today.Day;
+    /// <summary>Kitties born on February 29 celebrate on the 28th in shorter years.</summary>
+    public bool IsBirthday(DateTime today) =>
+        this.BirthMonth == today.Month && Math.Min(this.BirthDay, DateTime.DaysInMonth(today.Year, today.Month)) == today.Day;
+
+    /// <summary>Their next birthday, counting today. Null if no birthday is set.</summary>
+    public DateTime? NextBirthday(DateTime today)
+    {
+        if (this.BirthMonth == 0) return null;
+        var date = InYear(today.Year);
+        return date >= today.Date ? date : InYear(today.Year + 1);
+
+        DateTime InYear(int year) => new(year, this.BirthMonth, Math.Min(this.BirthDay, DateTime.DaysInMonth(year, this.BirthMonth)));
+    }
 
     /// <summary>Forces every number into the range the game allows.</summary>
     public void Tidy()
     {
         this.Name = Limit(this.Name, 40);
         this.Note = Limit(this.Note, 200);
+        this.FriendName = Limit(this.FriendName, 40);
+        if (!Enum.IsDefined(this.FriendEstate)) this.FriendEstate = EstateKind.Unknown;
         this.Ward = Math.Clamp(this.Ward, 1, 30);
         this.Plot = Math.Clamp(this.Plot, 1, 60);
         this.Apartment = Math.Clamp(this.Apartment, 1, 90);
@@ -114,6 +133,14 @@ public static class Labels
         CardKind.FreeCompany => "FC house",
         CardKind.Mine => "My place",
         _ => k.ToString(),
+    };
+
+    /// <summary>The look that suits a race, using the game's race numbers. Null means any kitty.</summary>
+    public static Coat? LookForRace(byte race) => race switch
+    {
+        6 => Coat.Lizard, // Au Ra
+        8 => Coat.Bunny, // Viera
+        _ => null,
     };
 
     public static string Of(Coat c) => c switch

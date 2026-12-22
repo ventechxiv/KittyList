@@ -13,6 +13,7 @@ public sealed record Estate(EstateKind Kind, District District, int Ward, bool I
     {
         // Still a friend's card, even when the address is their FC house.
         card.Kind = CardKind.Friend;
+        card.FriendEstate = this.Kind;
         card.District = this.District;
         card.Ward = this.Ward;
         card.IsApartment = this.IsApartment;

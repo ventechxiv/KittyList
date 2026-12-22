@@ -15,6 +15,8 @@ public sealed class Lifestream
     private readonly IPluginLog log;
     private readonly ICallGateSubscriber<LifestreamAddress, object> goTo;
     private readonly ICallGateSubscriber<LifestreamAddress, bool> isHere;
+    private readonly ICallGateSubscriber<string, object> command;
+    private readonly ICallGateSubscriber<uint, bool> changeWorld;
     private readonly ICallGateSubscriber<bool> isBusy;
     private readonly ICallGateSubscriber<object> abort;
     private readonly ICallGateSubscriber<bool> home;
@@ -28,6 +30,8 @@ public sealed class Lifestream
         this.log = log;
         this.goTo = pi.GetIpcSubscriber<LifestreamAddress, object>("Lifestream.GoToHousingAddress");
         this.isHere = pi.GetIpcSubscriber<LifestreamAddress, bool>("Lifestream.IsHere");
+        this.command = pi.GetIpcSubscriber<string, object>("Lifestream.ExecuteCommand");
+        this.changeWorld = pi.GetIpcSubscriber<uint, bool>("Lifestream.ChangeWorldById");
         this.isBusy = pi.GetIpcSubscriber<bool>("Lifestream.IsBusy");
         this.abort = pi.GetIpcSubscriber<object>("Lifestream.Abort");
         this.home = pi.GetIpcSubscriber<bool>("Lifestream.TeleportToHome");
@@ -40,6 +44,11 @@ public sealed class Lifestream
     public bool Available => this.goTo.HasAction;
 
     public bool GoTo(KittyCard card) => this.Try(() => { this.goTo.InvokeAction(card.ToLifestream()); return true; });
+
+    /// <summary>Runs a Lifestream command, the same as typing it after /li.</summary>
+    public bool Command(string text) => this.Try(() => { this.command.InvokeAction(text); return true; });
+
+    public bool ChangeWorld(uint world) => this.Try(() => this.changeWorld.InvokeFunc(world));
 
     /// <summary>Lifestream's check ignores the world, so callers must compare that themselves.</summary>
     public bool IsHere(KittyCard card) => this.Try(() => this.isHere.InvokeFunc(card.ToLifestream()));

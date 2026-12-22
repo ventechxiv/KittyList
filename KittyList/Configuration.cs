@@ -15,6 +15,10 @@ public class Configuration : IPluginConfiguration
     public ThemeName Theme { get; set; } = ThemeName.StrawberryMilk;
     public bool ChatMeows { get; set; } = true;
     public int TotalPets { get; set; }
+    public bool BirthdayAlerts { get; set; } = true;
+
+    /// <summary>The last day the birthday pop-up was shown, so it only appears once a day.</summary>
+    public string LastBirthdayAlert { get; set; } = "";
     public string LastSeenChangelog { get; set; } = "";
 
     public void Save() => Plugin.PluginInterface.SavePluginConfig(this);
