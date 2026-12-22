@@ -65,6 +65,9 @@ public class CoreTests
     [InlineData(7, Coat.Cream)]
     [InlineData(8, Coat.Bunny)]
     [InlineData(9, Coat.Lizard)]
+    [InlineData(10, Coat.Chocolate)]
+    [InlineData(20, Coat.NightLizard)]
+    [InlineData(23, Coat.GalaxyLizard)]
     [InlineData(99, Coat.OrangeTabby)]
     public void SavedLooksKeepTheirNumbers(int saved, Coat expected)
     {
@@ -74,11 +77,14 @@ public class CoreTests
     }
 
     [Theory]
-    [InlineData(4, null)]
+    [InlineData(4, Coat.OrangeTabby)]
     [InlineData(6, Coat.Lizard)]
-    [InlineData(7, null)]
+    [InlineData(7, Coat.OrangeTabby)]
     [InlineData(8, Coat.Bunny)]
-    public void AuRaAreLizardsAndVieraAreBunnies(byte race, Coat? expected) => Assert.Equal(expected, Labels.LookForRace(race));
+    public void AuRaAreLizardsAndVieraAreBunnies(byte race, Coat first) => Assert.Equal(first, Labels.LooksForRace(race)[0]);
+
+    [Fact]
+    public void EditorListsEveryLookOnce() => Assert.Equal(Enum.GetValues<Coat>(), Labels.Looks.Order());
 
     private static readonly FriendEntry[] Friends =
         [new("Miso Tan", 63), new("Miso Tanaka", 63), new("Luna Moon", 63), new("Mochi Bean", 40), new("Mochi Bean", 63), new("Kit Tan", 63), new("Kit Ta", 63)];

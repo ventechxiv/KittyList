@@ -19,7 +19,15 @@ public enum District
 public enum CardKind { Friend, FreeCompany, Venue, Mine }
 
 /// <summary>Who is on the card. Saved by number, so add new ones at the end.</summary>
-public enum Coat { OrangeTabby, Tuxedo, Calico, Siamese, Grey, Snow, Void, Cream, Bunny, Lizard }
+public enum Coat
+{
+    OrangeTabby, Tuxedo, Calico, Siamese, Grey, Snow, Void, Cream,
+    Bunny, Lizard,
+    Chocolate, Lilac, Strawberry,
+    CocoaBunny, GreyBunny, PinkBunny, NightBunny,
+    BlueLizard, PurpleLizard, PinkLizard, NightLizard,
+    GalaxyKitty, GalaxyBunny, GalaxyLizard,
+}
 
 /// <summary>One is unlocked at each purr level. Saved by number, so add new ones at the end.</summary>
 public enum Accessory { None, Bow, BellCollar, Scarf, FlowerCrown, TinyCrown }
@@ -135,18 +143,38 @@ public static class Labels
         _ => k.ToString(),
     };
 
-    /// <summary>The look that suits a race, using the game's race numbers. Null means any kitty.</summary>
-    public static Coat? LookForRace(byte race) => race switch
+    public static readonly Coat[] Kitties = [Coat.OrangeTabby, Coat.Tuxedo, Coat.Calico, Coat.Siamese, Coat.Grey, Coat.Snow, Coat.Void, Coat.Cream, Coat.Chocolate, Coat.Lilac, Coat.Strawberry, Coat.GalaxyKitty];
+    public static readonly Coat[] Bunnies = [Coat.Bunny, Coat.CocoaBunny, Coat.GreyBunny, Coat.PinkBunny, Coat.NightBunny, Coat.GalaxyBunny];
+    public static readonly Coat[] Lizards = [Coat.Lizard, Coat.BlueLizard, Coat.PurpleLizard, Coat.PinkLizard, Coat.NightLizard, Coat.GalaxyLizard];
+
+    /// <summary>Every look, in the order the editor lists them.</summary>
+    public static readonly Coat[] Looks = [.. Kitties, .. Bunnies, .. Lizards];
+
+    /// <summary>The looks that suit a race, using the game's race numbers.</summary>
+    public static Coat[] LooksForRace(byte race) => race switch
     {
-        6 => Coat.Lizard, // Au Ra
-        8 => Coat.Bunny, // Viera
-        _ => null,
+        6 => Lizards, // Au Ra
+        8 => Bunnies, // Viera
+        _ => Kitties,
     };
 
     public static string Of(Coat c) => c switch
     {
         Coat.OrangeTabby => "Orange tabby",
         Coat.Void => "Void kitty",
+        Coat.Bunny => "Cream bunny",
+        Coat.CocoaBunny => "Cocoa bunny",
+        Coat.GreyBunny => "Grey bunny",
+        Coat.PinkBunny => "Pink bunny",
+        Coat.NightBunny => "Night bunny",
+        Coat.Lizard => "Mint lizard",
+        Coat.BlueLizard => "Blue lizard",
+        Coat.PurpleLizard => "Purple lizard",
+        Coat.PinkLizard => "Pink lizard",
+        Coat.NightLizard => "Night lizard",
+        Coat.GalaxyKitty => "Galaxy kitty",
+        Coat.GalaxyBunny => "Galaxy bunny",
+        Coat.GalaxyLizard => "Galaxy lizard",
         _ => c.ToString(),
     };
 

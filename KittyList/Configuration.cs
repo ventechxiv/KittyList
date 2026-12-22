@@ -5,7 +5,8 @@ using KittyList.Core;
 
 namespace KittyList;
 
-public enum ThemeName { StrawberryMilk, MatchaCat, MidnightZoomies }
+/// <summary>Saved by number, so add new ones at the end.</summary>
+public enum ThemeName { StrawberryMilk, MatchaCat, MidnightZoomies, BlueberryCream, LavenderNap, PeachTea, CocoaNight }
 
 [Serializable]
 public class Configuration : IPluginConfiguration
