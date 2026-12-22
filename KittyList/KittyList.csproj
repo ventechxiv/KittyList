@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Dalamud.NET.Sdk/15.0.0">
+  <PropertyGroup>
+    <Version>1.0.0.0</Version>
+    <Author>ventechxiv</Author>
+    <Name>KittyList</Name>
+    <Punchline>A kitty address book. Pounce to your friends' houses!</Punchline>
+    <Description>Every friend, FC house and venue gets their own little cat. Click Pounce to travel there, collect paw stamps for visiting, and pet everyone on the way out.
+
+Travel is handled by the Lifestream plugin, which must be installed.</Description>
+    <RepoUrl>https://github.com/ventechxiv/KittyList</RepoUrl>
+    <Tags>housing;teleport;address book;cat;cute</Tags>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="..\CHANGELOG.md" LogicalName="KittyList.CHANGELOG.md" />
+  </ItemGroup>
+</Project>

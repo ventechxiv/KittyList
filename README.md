@@ -1,0 +1,70 @@
+# KittyList
+
+A kitty address book for FINAL FANTASY XIV. Every house gets its own cat, and clicking **Pounce!** takes you there.
+
+## Installing
+
+1. Start the game with [XIVLauncher](https://goatcorp.github.io/). Dalamud, the plugin system, comes with it.
+2. In game, type `/xlsettings` and open **Experimental**. Under **Custom Plugin Repositories**, add both of these.
+   Press **+** after each one, then save:
+   - KittyList: `https://raw.githubusercontent.com/ventechxiv/KittyList/main/repo.json`
+   - Lifestream, which does the travelling: `https://github.com/NightmareXIV/MyDalamudPlugins/raw/main/pluginmaster.json`
+3. Type `/xlplugins`, then search for and install **Lifestream** and **KittyList**.
+4. Type `/kitty`.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `/kitty` | Open or close the book |
+| `/kitty miso` | Pounce to a friend (part of the name is enough) |
+| `/kitty home`, `fc`, `apartment` | Your own places |
+| `/kitty zoomies` | A random house on this data center |
+| `/kitty add` | Add the friend you're targeting, with their address if the game shares it |
+| `/kitty save Miso` | Save the plot you're standing on |
+| `/kitty stop` | Cancel the trip |
+| `/kitty changelog` | What's new |
+
+`/kittylist` works too.
+
+## Adding a friend
+
+Target someone on your friend list and click **Add target**. KittyList opens the game's own Estate Teleportation window
+for a moment, reads the address, and closes it. It works best when you're both on their home world, and only with the
+English game client. Otherwise, fill in the address yourself.
+
+## Accessories
+
+Visit a house to raise its purr level. Each level unlocks one accessory, which you pick under **Edit**.
+
+| Visits | Purr level | Accessory |
+|---|---|---|
+| 1 | Curious sniff | Bow |
+| 5 | Head boops | Bell collar |
+| 15 | Lap cat | Scarf |
+| 30 | Cuddle buddy | Flower crown |
+| 50 | Purrfect bestie | Tiny crown |
+
+On a kitty's birthday, the party hat replaces whatever is on its head.
+
+## Privacy
+
+Your book stays on your PC. A paw code contains only the name, kind, fur and address of that one card, never your note,
+their birthday or your visit count. Please ask before sharing someone else's address.
+
+## Please note
+
+Third-party tools are against the FINAL FANTASY XIV terms of service. Use this at your own risk.
+
+## Building it yourself
+
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download), and to have started the game once with XIVLauncher.
+Double-click `build.bat`, then add the path it prints under **Dev Plugin Locations** in `/xlsettings` > **Experimental**.
+To run the tests: `dotnet test --project tests/KittyList.Tests`
+
+- Cat colours, faces and accessories: `Windows/CatPainter.cs`
+- Window colours: `Windows/Theme.cs`
+- Purr levels and what they unlock: `Core/Models.cs`
+- Greetings: top of `Windows/BookWindow.cs`
+
+Licence: MIT.
