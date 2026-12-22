@@ -489,7 +489,7 @@ public sealed class BookWindow : Window
         ImGui.SetNextItemWidth(field);
         this.EnumCombo("Kind", card.Kind, Enum.GetValues<CardKind>(), Labels.Of, v => card.Kind = v);
         ImGui.SetNextItemWidth(field);
-        this.EnumCombo("Look", card.Coat, Enum.GetValues<Coat>(), Labels.Of, v => card.Coat = v);
+        this.EnumCombo("Look", card.Coat, Labels.Looks, Labels.Of, v => card.Coat = v);
         ImGui.SetNextItemWidth(field);
         this.DrawAccessoryCombo(card);
 

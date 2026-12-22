@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0.0 — December 2026
+
+- More colors! New kitties: **Chocolate**, **Lilac** and **Strawberry**.
+- **Galaxy** kitty, bunny and lizard, with drifting rainbow colors and twinkling stars.
+- Bunnies now come in cream, cocoa, grey, pink and night. Lizards come in mint, blue, purple, pink and night.
+- **Add target** picks a random color of the right animal.
+- Four new themes under More: **Blueberry cream**, **Lavender nap**, **Peach tea** and **Cocoa night**.
+
 ## 1.1.0.0 — December 2026
 
 - **Pounce!** now teleports straight to a friend's house, like Estate Teleportation on the friend list. No more

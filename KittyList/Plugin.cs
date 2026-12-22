@@ -293,8 +293,7 @@ public sealed class Plugin : IDalamudPlugin
             return null;
         }
 
-        var look = Labels.LookForRace(target.Customize[(int)CustomizeIndex.Race]) ?? this.RandomCoat();
-        return new KittyCard { Name = name, FriendName = name, World = world, Coat = look };
+        return new KittyCard { Name = name, FriendName = name, World = world, Coat = this.RandomLook(Labels.LooksForRace(target.Customize[(int)CustomizeIndex.Race])) };
     }
 
     /// <summary>Asks the game where the targeted friend lives, and fills in the card when it answers.</summary>
@@ -305,7 +304,9 @@ public sealed class Plugin : IDalamudPlugin
     }
 
     /// <summary>Always a kitty. Add target gives Viera a bunny and Au Ra a lizard instead.</summary>
-    public Coat RandomCoat() => (Coat)this.random.Next((int)Coat.Cream + 1);
+    public Coat RandomCoat() => this.RandomLook(Labels.Kitties);
+
+    private Coat RandomLook(Coat[] looks) => looks[this.random.Next(looks.Length)];
 
     /// <summary>Brings in houses from Lifestream's own address book, skipping any already here.</summary>
     public int ImportFromLifestream()
