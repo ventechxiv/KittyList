@@ -122,12 +122,12 @@ public sealed class Plugin : IDalamudPlugin
 
     public void GoToApartment() => this.Shortcut(this.Lifestream.GoToApartment, "your apartment");
 
-    /// <summary>Random house, but only ones that don't need a data center trip.</summary>
+    /// <summary>A random friend's house, but only ones that don't need a data center trip.</summary>
     public void Zoomies()
     {
         var dc = this.DataCenterOf(PlayerState.CurrentWorld.RowId);
-        var options = this.Config.Cards.Where(c => c.Id != this.standingAt && this.DataCenterOf(c.World) == dc).ToList();
-        if (options.Count == 0) this.Say("No houses on this data center to zoom to yet.");
+        var options = this.Config.Cards.Where(c => c.Kind == CardKind.Friend && c.Id != this.standingAt && this.DataCenterOf(c.World) == dc).ToList();
+        if (options.Count == 0) this.Say("No other friends on this data center to zoom to yet.");
         else this.Pounce(options[this.random.Next(options.Count)]);
     }
 

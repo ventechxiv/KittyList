@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1.0 — December 2026
+
+- **Zoomies!** now only picks from your friends, not FC houses, venues or your own places.
+- Friends you add with **Add target** are always saved as a Friend, even when the address is their FC house. If you
+  added one before this version, you can set Kind to Friend under Edit.
+
 ## 1.0.0.0 — December 2026
 
 First version: a cat-themed address book. Every house gets its own kitty.
