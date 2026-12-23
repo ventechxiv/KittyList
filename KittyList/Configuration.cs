@@ -15,6 +15,9 @@ public class Configuration : IPluginConfiguration
     public List<KittyCard> Cards { get; set; } = [];
     public ThemeName Theme { get; set; } = ThemeName.StrawberryMilk;
     public bool ChatMeows { get; set; } = true;
+
+    /// <summary>Ask "are you sure?" before every Pounce. Trips to another data center always ask.</summary>
+    public bool ConfirmPounce { get; set; }
     public int TotalPets { get; set; }
     public bool BirthdayAlerts { get; set; } = true;
 

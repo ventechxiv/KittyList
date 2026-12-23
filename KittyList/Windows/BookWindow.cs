@@ -12,7 +12,7 @@ namespace KittyList.Windows;
 
 public sealed class BookWindow : Window
 {
-    private const string ConfirmPopup = "Long trip!##kittylist";
+    private const string ConfirmPopup = "###kittylistconfirm"; // The title in front of ### can change.
     private static readonly string[] Months = ["No birthday", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
     private static readonly string[] Greetings = ["Who are we visiting?", "Every house has a warm spot.", "If it fits, I sits.", "Mrrp?", "Tail up, let's go!"];
 
@@ -173,6 +173,8 @@ public sealed class BookWindow : Window
             else this.StartEditing(card);
         }
 
+        Tip("Adds a house a friend shared with you. They right-click a card and pick \"Copy paw code\", then send it to you.\nCopy the code they sent, then click this.");
+
         using (ImRaii.Disabled(!this.plugin.Lifestream.Available))
         {
             if (ImGui.Selectable("Copy houses from Lifestream"))
@@ -191,11 +193,21 @@ public sealed class BookWindow : Window
         }
 
         ImGui.Separator();
+        if (ImGui.Selectable(this.Config.ConfirmPounce ? "Turn off asking before a pounce" : "Turn on asking before a pounce"))
+        {
+            this.Config.ConfirmPounce = !this.Config.ConfirmPounce;
+            this.Config.Save();
+        }
+
+        Tip("Shows a quick \"are you sure?\" before teleporting to somebody's house.");
+
         if (ImGui.Selectable(this.Config.ChatMeows ? "Turn off chat meows" : "Turn on chat meows"))
         {
             this.Config.ChatMeows = !this.Config.ChatMeows;
             this.Config.Save();
         }
+
+        Tip("The \"Mrrp!\" messages in chat when you reach a house or it's somebody's birthday. Only you see them.");
 
         if (ImGui.Selectable(this.Config.BirthdayAlerts ? "Turn off birthday pop-ups" : "Turn on birthday pop-ups"))
         {
@@ -595,11 +607,20 @@ public sealed class BookWindow : Window
 
         var centre = ImGui.GetWindowPos() + (ImGui.GetWindowSize() / 2);
         ImGui.SetNextWindowPos(centre, ImGuiCond.Appearing, new Vector2(0.5f));
-        using var popup = ImRaii.PopupModal(ConfirmPopup, ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove);
+        using var popup = ImRaii.PopupModal((this.plugin.IsSameDataCenter(card) ? "Ready to pounce?" : "Long trip!") + ConfirmPopup, ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove);
         if (!popup.Success) return;
 
-        ImGui.Text($"{card.Name} lives on another data center.");
-        this.SoftText($"Going to {this.plugin.WorldName(card.World)} logs you out and back in.");
+        if (this.plugin.IsSameDataCenter(card))
+        {
+            ImGui.Text($"Pounce to {card.Name}?");
+            this.SoftText(Labels.Address(card, this.plugin.WorldName(card.World)));
+        }
+        else
+        {
+            ImGui.Text($"{card.Name} lives on another data center.");
+            this.SoftText($"Going to {this.plugin.WorldName(card.World)} logs you out and back in.");
+        }
+
         ImGui.Spacing();
         var button = new Vector2(120, 34) * Scale;
         if (this.AccentButton("Let's go!", button))

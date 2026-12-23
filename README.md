@@ -46,6 +46,9 @@ If it can't teleport to a friend, it tells you why and stays put.
 Everything else, and any trip to another data center, goes to the ward and walks to the plot. To do that for a friend too,
 right-click their card and pick **Go through the ward**.
 
+Want a chance to change your mind first? Pick **Turn on asking before a pounce** under **More**. Trips to another data
+center always ask.
+
 ## Accessories
 
 Visit a house to raise its purr level. Each level unlocks one accessory, which you pick under **Edit**.

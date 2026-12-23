@@ -66,7 +66,7 @@ public sealed class Plugin : IDalamudPlugin
     /// <summary>Where we're travelling right now, for the footer. Null when idle.</summary>
     public string? TravellingTo { get; private set; }
 
-    /// <summary>A trip to another data center, waiting for a yes because it logs you out.</summary>
+    /// <summary>A trip waiting for a yes: to another data center, or any Pounce if the setting is on.</summary>
     public KittyCard? AwaitingConfirm { get; set; }
 
     public Plugin()
@@ -122,7 +122,7 @@ public sealed class Plugin : IDalamudPlugin
     public void Pounce(KittyCard card)
     {
         if (!this.ReadyToTravel()) return;
-        if (this.DataCenterOf(card.World) != this.DataCenterOf(PlayerState.CurrentWorld.RowId))
+        if (!this.IsSameDataCenter(card) || (this.Config.ConfirmPounce && this.standingAt != card.Id))
         {
             this.AwaitingConfirm = card;
             this.book.IsOpen = true;
