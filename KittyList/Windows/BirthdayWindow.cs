@@ -59,7 +59,7 @@ public sealed class BirthdayWindow : Window
             var size = 120 * scale;
             ImGui.Dummy(new Vector2(1, 14 * scale));
             var centre = ImGui.GetCursorScreenPos() + new Vector2(ImGui.GetContentRegionAvail().X / 2, size / 2);
-            CatPainter.Head(ImGui.GetWindowDrawList(), centre, size, kitty.Coat, Mood.Happy, time, partyHat: true, accessory: kitty.Accessory);
+            CatPainter.Head(ImGui.GetWindowDrawList(), centre, size, kitty, Mood.Happy, time, partyHat: true);
             ImGui.Dummy(new Vector2(1, size + (8 * scale)));
 
             Centred($"It's {kitty.Name}'s birthday today!");

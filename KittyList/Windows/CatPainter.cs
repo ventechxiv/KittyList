@@ -10,7 +10,13 @@ public enum Mood { Awake, Happy, Asleep }
 /// <summary>Draws the kitties with plain shapes, so the plugin needs no image files.</summary>
 public static class CatPainter
 {
-    private readonly record struct Fur(uint Main, uint Dark, uint Light, uint Ear, uint Line, uint Eye);
+    private readonly record struct Fur(uint Main, uint Dark, uint Light, uint Ear, uint Line, uint Eye)
+    {
+        // Only custom colours set these, because there's no telling how dark they'll be.
+        public uint? Mouth { get; init; }
+        public uint? Closed { get; init; }
+        public uint? Nose { get; init; }
+    }
 
     private static uint Rgb(uint rgb, float alpha = 1f) => ImGui.GetColorU32(Theme.Hex(rgb, alpha));
 
@@ -41,17 +47,42 @@ public static class CatPainter
         _ => new(Rgb(0xFBE3BF), Rgb(0xEFCB98), Rgb(0xFFF7EA), Rgb(0xF8C4B4), Rgb(0x6B4B34), Rgb(0x4A3423)),
     };
 
+    /// <summary>Turns picked colours into fur, with lines that stay readable on light and dark choices.</summary>
+    private static Fur FurOf(CustomColours c, double time)
+    {
+        const uint light = 0xF1E6F8;
+        var fur = c.Shimmer ? c.ShimmerAt(time * ShimmerSpeed) : c.Fur;
+        var deep = CustomColours.Mix(fur, 0x1A1020, 0.68f);
+        var dark = CustomColours.Brightness(fur) < 0.4f;
+        return new(Rgb(fur), Rgb(c.Markings), Rgb(c.Muzzle), Rgb(c.Ears), Rgb(dark ? CustomColours.Mix(fur, 0xFFFFFF, 0.35f) : deep), Rgb(c.Eyes))
+        {
+            Mouth = Rgb(CustomColours.Brightness(c.Muzzle) < 0.4f ? light : deep),
+            Closed = Rgb(dark ? light : deep),
+            Nose = Rgb(CustomColours.Mix(c.Ears, 0x7A2040, 0.30f)),
+        };
+    }
+
+    // One trip around the rainbow takes about 12 seconds.
+    private const double ShimmerSpeed = 0.08;
+
+    /// <summary>Draws the kitty on a card, with its own colours and accessory.</summary>
+    public static void Head(ImDrawListPtr dl, Vector2 center, float size, KittyCard card, Mood mood, double time, int seed = 0, bool partyHat = false, Vector2? lookAt = null) =>
+        Head(dl, center, size, card.Coat, mood, time, seed, partyHat, lookAt, card.Accessory, card.Colours);
+
     /// <param name="lookAt">Screen position the eyes follow, usually the mouse.</param>
-    public static void Head(ImDrawListPtr dl, Vector2 center, float size, Coat coat, Mood mood, double time, int seed = 0, bool partyHat = false, Vector2? lookAt = null, Accessory accessory = Accessory.None)
+    public static void Head(ImDrawListPtr dl, Vector2 center, float size, Coat coat, Mood mood, double time, int seed = 0, bool partyHat = false, Vector2? lookAt = null, Accessory accessory = Accessory.None, CustomColours? colours = null)
     {
         var u = size / 2;
         var bob = mood == Mood.Asleep ? (float)Math.Sin((time * 1.4) + seed) * 0.025f : 0f;
-        var fur = FurOf(coat);
-        var bunny = Array.IndexOf(Labels.Bunnies, coat) >= 0;
-        var lizard = Array.IndexOf(Labels.Lizards, coat) >= 0;
+        colours = Labels.IsCustom(coat) ? colours ?? new() : null;
+        var fur = colours != null ? FurOf(colours, time) : FurOf(coat);
+        var bunny = Labels.IsBunny(coat);
+        var lizard = Labels.IsLizard(coat);
         var galaxy = IsGalaxy(coat);
         Vector2 P(float x, float y) => center + (new Vector2(x, y + bob) * u);
-        uint Sky(Vector2 at) => GalaxyColour((at - center) / u, time);
+        uint Galaxy(Vector2 at) => GalaxyColour((at - center) / u, time);
+        uint Shimmer(Vector2 at) => Rgb(colours!.ShimmerAt((time * ShimmerSpeed) + 1 + (((at.X - center.X) + (at.Y - center.Y)) / u * 0.12)));
+        Func<Vector2, uint>? sky = galaxy ? Galaxy : colours is { Shimmer: true } ? Shimmer : null;
         var line = Math.Max(1f, size * 0.022f);
 
         // Collars and scarves go behind the head, so only the part under the chin shows.
@@ -74,7 +105,7 @@ public static class CatPainter
             {
                 var lean = side * (0.20f + (side > 0 ? twitch * 2 : 0f));
                 Ellipse(dl, P(side * 0.44f, -0.74f), new Vector2(0.21f, 0.56f) * u, fur.Main, fur.Line, line, lean);
-                if (galaxy) GalaxyEllipse(dl, P(side * 0.44f, -0.74f), new Vector2(0.21f, 0.56f) * u, Sky, fur.Line, line, lean);
+                if (sky != null) GalaxyEllipse(dl, P(side * 0.44f, -0.74f), new Vector2(0.21f, 0.56f) * u, sky, fur.Line, line, lean);
                 Ellipse(dl, P(side * 0.45f, -0.74f), new Vector2(0.10f, 0.40f) * u, fur.Ear, angle: lean);
                 continue;
             }
@@ -92,10 +123,10 @@ public static class CatPainter
             var earColour = coat == Coat.Siamese || (coat == Coat.Calico && side > 0) ? fur.Dark : coat == Coat.Calico ? fur.Light : fur.Main;
             Vector2 outer = P(side * 0.80f, 0.02f), inner = P(side * 0.10f, -0.50f);
             Triangle(dl, outer, tip, inner, earColour, fur.Line, line);
-            if (galaxy)
+            if (sky != null)
             {
                 dl.PrimReserve(3, 3);
-                GalaxyTriangle(dl, outer, tip, inner, Sky);
+                GalaxyTriangle(dl, outer, tip, inner, sky);
                 dl.AddLine(outer, tip, fur.Line, line);
                 dl.AddLine(tip, inner, fur.Line, line);
             }
@@ -104,13 +135,10 @@ public static class CatPainter
         }
 
         Ellipse(dl, P(0, 0.12f), new Vector2(0.86f, 0.70f) * u, fur.Main, fur.Line, line);
-        if (galaxy)
-        {
-            GalaxyEllipse(dl, P(0, 0.12f), new Vector2(0.86f, 0.70f) * u, Sky, fur.Line, line);
-            Stars(dl, P, u, time, seed);
-        }
+        if (sky != null) GalaxyEllipse(dl, P(0, 0.12f), new Vector2(0.86f, 0.70f) * u, sky, fur.Line, line);
+        if (galaxy) Stars(dl, P, u, time, seed);
 
-        var tabby = coat is Coat.OrangeTabby or Coat.Grey or Coat.Cream or Coat.Chocolate or Coat.Lilac or Coat.Strawberry or Coat.Matcha;
+        var tabby = coat is Coat.OrangeTabby or Coat.Grey or Coat.Cream or Coat.Chocolate or Coat.Lilac or Coat.Strawberry or Coat.Matcha or Coat.CustomKitty or Coat.CustomBunny;
         switch (coat)
         {
             case var _ when tabby:
@@ -148,8 +176,8 @@ public static class CatPainter
             Fill(dl, P(0, -0.32f), P(-0.13f, 0.34f), P(0.13f, 0.34f), fur.Light);
 
         // Dark coats need a light line for the face to stay readable.
-        var faceLine = galaxy || coat is Coat.Void or Coat.Siamese or Coat.NightBunny ? Rgb(0xE9DDF2) : fur.Line;
-        var whisker = galaxy || coat is Coat.Void or Coat.Tuxedo or Coat.NightBunny ? Rgb(0xE9DDF2, 0.75f) : (fur.Line & 0x00FFFFFF) | 0x8C000000;
+        var faceLine = fur.Mouth ?? (galaxy || coat is Coat.Void or Coat.Siamese or Coat.NightBunny ? Rgb(0xE9DDF2) : fur.Line);
+        var whisker = galaxy || coat is Coat.Void or Coat.Tuxedo or Coat.NightBunny ? Rgb(0xE9DDF2, 0.75f) : ((fur.Closed ?? fur.Line) & 0x00FFFFFF) | 0x8C000000;
 
         Ellipse(dl, P(-0.55f, 0.36f), new Vector2(0.13f, 0.08f) * u, Rgb(0xFF8FA3, 0.50f));
         Ellipse(dl, P(0.55f, 0.36f), new Vector2(0.13f, 0.08f) * u, Rgb(0xFF8FA3, 0.50f));
@@ -158,7 +186,7 @@ public static class CatPainter
 
         if (lizard)
         {
-            LizardMouth(dl, P, u, line, fur, mood);
+            LizardMouth(dl, P, u, line, fur.Mouth ?? fur.Line, mood);
         }
         else
         {
@@ -169,7 +197,7 @@ public static class CatPainter
                 Quad(dl, P(0, 0.44f), P(0.085f, 0.44f), P(0.075f, 0.59f), P(0, 0.59f), fur.Light, fur.Line, line * 0.7f);
             }
 
-            Fill(dl, P(-0.075f, 0.27f), P(0.075f, 0.27f), P(0, 0.35f), Rgb(0xF2798F));
+            Fill(dl, P(-0.075f, 0.27f), P(0.075f, 0.27f), P(0, 0.35f), fur.Nose ?? Rgb(0xF2798F));
             Curve(dl, P(0, 0.35f), P(-0.02f, 0.49f), P(-0.17f, 0.50f), P(-0.20f, 0.41f), faceLine, line);
             Curve(dl, P(0, 0.35f), P(0.02f, 0.49f), P(0.17f, 0.50f), P(0.20f, 0.41f), faceLine, line);
 
@@ -278,7 +306,7 @@ public static class CatPainter
     }
 
     /// <summary>Two nostrils and a wide smile, with the tongue out when happy.</summary>
-    private static void LizardMouth(ImDrawListPtr dl, Func<float, float, Vector2> p, float u, float line, Fur fur, Mood mood)
+    private static void LizardMouth(ImDrawListPtr dl, Func<float, float, Vector2> p, float u, float line, uint colour, Mood mood)
     {
         if (mood == Mood.Happy)
         {
@@ -289,8 +317,8 @@ public static class CatPainter
         }
 
         foreach (var side in stackalloc float[] { -1f, 1f })
-            dl.AddCircleFilled(p(side * 0.08f, 0.30f), u * 0.03f, fur.Line);
-        Curve(dl, p(-0.34f, 0.40f), p(-0.16f, 0.55f), p(0.16f, 0.55f), p(0.34f, 0.40f), fur.Line, line * 1.2f);
+            dl.AddCircleFilled(p(side * 0.08f, 0.30f), u * 0.03f, colour);
+        Curve(dl, p(-0.34f, 0.40f), p(-0.16f, 0.55f), p(0.16f, 0.55f), p(0.34f, 0.40f), colour, line * 1.2f);
     }
 
     private static void Headwear(ImDrawListPtr dl, Func<float, float, Vector2> p, float u, float line, Fur fur, Accessory accessory)
@@ -342,7 +370,7 @@ public static class CatPainter
 
     private static void Eyes(ImDrawListPtr dl, Func<float, float, Vector2> p, float u, float line, Fur fur, Coat coat, Mood mood, double time, int seed, Vector2 center, Vector2? lookAt)
     {
-        var closed = IsGalaxy(coat) || coat is Coat.Void or Coat.Tuxedo or Coat.Calico or Coat.NightBunny or Coat.NightLizard ? Rgb(coat == Coat.Calico ? 0x3B2C28u : 0xF1E6F8u) : fur.Line;
+        var closed = fur.Closed ?? (IsGalaxy(coat) || coat is Coat.Void or Coat.Tuxedo or Coat.Calico or Coat.NightBunny or Coat.NightLizard ? Rgb(coat == Coat.Calico ? 0x3B2C28u : 0xF1E6F8u) : fur.Line);
         var blink = mood == Mood.Awake && ((time + (seed * 0.7)) % 4.2) < 0.13;
         var look = Vector2.Zero;
         if (lookAt is { } target)
@@ -359,10 +387,10 @@ public static class CatPainter
                 Curve(dl, p((side * x) - 0.13f, 0.08f), p((side * x) - 0.06f, 0.17f), p((side * x) + 0.06f, 0.17f), p((side * x) + 0.13f, 0.08f), closed, line * 1.3f);
             else if (mood == Mood.Happy)
                 Curve(dl, p((side * x) - 0.14f, 0.13f), p((side * x) - 0.07f, -0.04f), p((side * x) + 0.07f, -0.04f), p((side * x) + 0.14f, 0.13f), closed, line * 1.5f);
-            else if (IsGalaxy(coat) || coat is Coat.Tuxedo or Coat.Void or Coat.Siamese or Coat.NightBunny || Array.IndexOf(Labels.Lizards, coat) >= 0)
+            else if (IsGalaxy(coat) || Labels.IsCustom(coat) || coat is Coat.Tuxedo or Coat.Void or Coat.Siamese or Coat.NightBunny || Labels.IsLizard(coat))
             {
                 // Bright iris with a pupil.
-                Ellipse(dl, p(side * x, 0.08f), new Vector2(0.15f, 0.17f) * u, fur.Eye);
+                Ellipse(dl, p(side * x, 0.08f), new Vector2(0.15f, 0.17f) * u, fur.Eye, fur.Line, Labels.IsCustom(coat) ? line * 0.8f : 0);
                 Ellipse(dl, p(side * x, 0.08f) + look, new Vector2(0.07f, 0.13f) * u, Rgb(0x1B1720));
                 dl.AddCircleFilled(p((side * x) - 0.04f, 0.02f) + look, 0.035f * u, Rgb(0xFFFFFF));
             }

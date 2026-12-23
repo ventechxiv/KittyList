@@ -27,7 +27,7 @@ public static class DenPainter
                 EstateKind.Shared => (0f, 0f, -0.62f),
                 _ => (0f, 0f, -0.60f),
             };
-            CatPainter.Head(dl, P(x, hidden + ((shown - hidden) * peek)), size * 0.50f, kitty.Coat, Mood.Happy, time, accessory: kitty.Accessory);
+            CatPainter.Head(dl, P(x, hidden + ((shown - hidden) * peek)), size * 0.50f, kitty, Mood.Happy, time);
         }
 
         switch (kind)

@@ -46,6 +46,11 @@ If it can't teleport to a friend, it tells you why and stays put.
 Everything else, and any trip to another data center, goes to the ward and walks to the plot. To do that for a friend too,
 right-click their card and pick **Go through the ward**.
 
+### Custom colors
+
+Under **Edit**, set **Look** to a custom kitty, bunny or lizard. Click a color to open the color wheel, or type RGB or hex
+numbers there. **Surprise me!** rolls a random mix, and **Rainbow shimmer** makes the fur drift through the rainbow.
+
 ### More than one den
 
 Friends with several places get a paw button next to **Pounce!** Click it to pick one, or click a heart to choose where
