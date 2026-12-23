@@ -3,10 +3,10 @@
     "Author": "ventechxiv",
     "Name": "KittyList",
     "InternalName": "KittyList",
-    "AssemblyVersion": "1.3.1.0",
+    "AssemblyVersion": "1.4.0.0",
     "Punchline": "A kitty address book. Pounce to your friends' houses!",
     "Description": "Every friend, FC house and venue gets their own little cat. Click Pounce to travel there, collect paw stamps for visiting, and pet everyone on the way out.\n\nTravel is handled by the Lifestream plugin, which must be installed.\n\nCommands:\n/kitty - open or close the book\n/kitty <name> - pounce to a friend\n/kitty add - add the friend you're targeting\n/kitty stop - cancel the trip\n/kitty calendar - birthday calendar\n/kitty changelog - what's new",
-    "Changelog": "1.3.1.0: The ask-first setting now covers every trip, including your own home, FC house and apartment.",
+    "Changelog": "1.4.0.0: Pick between a friend's house, apartment, FC house and shared estates. New Shared button and Matcha green kitty.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/ventechxiv/KittyList",
     "Tags": [
@@ -20,9 +20,9 @@
     "LoadPriority": 0,
     "IsTestingExclusive": false,
     "AcceptsFeedback": true,
-    "LastUpdate": 1797988656,
-    "DownloadLinkInstall": "https://github.com/ventechxiv/KittyList/releases/download/v1.3.1.0/latest.zip",
-    "DownloadLinkUpdate": "https://github.com/ventechxiv/KittyList/releases/download/v1.3.1.0/latest.zip",
-    "DownloadLinkTesting": "https://github.com/ventechxiv/KittyList/releases/download/v1.3.1.0/latest.zip"
+    "LastUpdate": 1797989879,
+    "DownloadLinkInstall": "https://github.com/ventechxiv/KittyList/releases/download/v1.4.0.0/latest.zip",
+    "DownloadLinkUpdate": "https://github.com/ventechxiv/KittyList/releases/download/v1.4.0.0/latest.zip",
+    "DownloadLinkTesting": "https://github.com/ventechxiv/KittyList/releases/download/v1.4.0.0/latest.zip"
   }
 ]

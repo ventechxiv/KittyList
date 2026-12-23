@@ -86,6 +86,73 @@ public class CoreTests
     [Fact]
     public void EditorListsEveryLookOnce() => Assert.Equal(Enum.GetValues<Coat>(), Labels.Looks.Order());
 
+    private static readonly Estate House = new(EstateKind.Private, District.Goblet, 5, false, 12, false);
+    private static readonly Estate Flat = new(EstateKind.Apartment, District.Mist, 5, true, 14, true);
+    private static readonly Estate FcHouse = new(EstateKind.FreeCompany, District.Empyreum, 23, false, 29, false);
+
+    [Fact]
+    public void NewFriendsGetAllTheirDens()
+    {
+        var card = new KittyCard();
+        Dens.Fill(card, [House, Flat, FcHouse], keepFavourite: false);
+        Assert.Equal((EstateKind.Private, 12), (card.FriendEstate, card.Plot));
+        Assert.Equal([EstateKind.Apartment, EstateKind.FreeCompany], card.Dens.Select(d => d.Kind));
+        Assert.Equal(3, Dens.Places(card).Count());
+    }
+
+    [Fact]
+    public void SniffingAgainKeepsTheFavouriteAndSharedEstates()
+    {
+        var card = new KittyCard { Kind = CardKind.FreeCompany, District = District.Empyreum, Ward = 23, Plot = 29 };
+        card.Dens.Add(new Den { Kind = EstateKind.Shared, Ward = 9, Owner = "Miso Tanaka" });
+        Dens.Fill(card, [House, Flat, FcHouse], keepFavourite: true);
+        Dens.Fill(card, [House, Flat, FcHouse], keepFavourite: true);
+        Assert.Equal((EstateKind.FreeCompany, 29), (card.FriendEstate, card.Plot));
+        Assert.Equal([EstateKind.Private, EstateKind.Apartment, EstateKind.Shared], card.Dens.Select(d => d.Kind));
+    }
+
+    [Fact]
+    public void AnAddressTheGameDoesNotListIsKeptAsShared()
+    {
+        var card = new KittyCard { District = District.Shirogane, Ward = 2, Plot = 3 };
+        Dens.Fill(card, [House], keepFavourite: true);
+        Assert.Equal((EstateKind.Shared, District.Shirogane, 3), (card.FriendEstate, card.District, card.Plot));
+        Assert.Equal(EstateKind.Private, Assert.Single(card.Dens).Kind);
+    }
+
+    [Fact]
+    public void ChangingTheFavouriteSwapsAndLosesNothing()
+    {
+        var card = new KittyCard();
+        Dens.Fill(card, [House, Flat], keepFavourite: false);
+        var copy = card.Clone();
+        Dens.MakeFavourite(copy, copy.Dens[0]);
+        Assert.True(copy.IsApartment);
+        Assert.Equal((14, true), (copy.Apartment, copy.Subdivision));
+        Assert.Equal((EstateKind.Private, 12), (copy.Dens[0].Kind, copy.Dens[0].Plot));
+        Assert.Equal(EstateKind.Apartment, card.Dens[0].Kind); // the original card is untouched
+    }
+
+    [Theory]
+    [InlineData("Miso Tanaka", "fh Miso Tanaka")]
+    [InlineData("Stranger", null)]
+    [InlineData("", null)]
+    public void SharedEstatesGoThroughTheOwner(string owner, string? command) =>
+        Assert.Equal(command, FriendTeleport.CommandFor(new KittyCard { Name = "Kit Tan", FriendEstate = EstateKind.Shared, DenOwner = owner, World = 63 }, Friends));
+
+    [Fact]
+    public void DensSurviveSavingAndOldCardsHaveNone()
+    {
+        var card = new KittyCard { Name = "Miso" };
+        Dens.Fill(card, [House, Flat], keepFavourite: false);
+        var loaded = JsonSerializer.Deserialize<KittyCard>(JsonSerializer.Serialize(card))!;
+        loaded.Tidy();
+        Assert.Equal(EstateKind.Apartment, Assert.Single(loaded.Dens).Kind);
+        var old = JsonSerializer.Deserialize<KittyCard>("""{"Name":"Miso","Dens":null}""")!;
+        old.Tidy();
+        Assert.Empty(old.Dens);
+    }
+
     private static readonly FriendEntry[] Friends =
         [new("Miso Tan", 63), new("Miso Tanaka", 63), new("Luna Moon", 63), new("Mochi Bean", 40), new("Mochi Bean", 63), new("Kit Tan", 63), new("Kit Ta", 63)];
 
@@ -128,12 +195,13 @@ public class CoreTests
     [Fact]
     public void PawCodesKeepPrivateThingsPrivate()
     {
-        var card = new KittyCard { Name = "Miso", Note = "secret", World = 63, Ward = 5, Plot = 32, Visits = 777, BirthMonth = 2, BirthDay = 3, Accessory = Accessory.Scarf, FriendName = "Real Name" };
+        var card = new KittyCard { Name = "Miso", Note = "secret", World = 63, Ward = 5, Plot = 32, Visits = 777, BirthMonth = 2, BirthDay = 3, Accessory = Accessory.Scarf, FriendName = "Real Name", FcRoom = 7, Dens = [new Den { Kind = EstateKind.Shared, Owner = "Secret Owner" }] };
         var code = AddressText.ToCode(card);
         var json = Encoding.UTF8.GetString(Convert.FromBase64String(code[5..]));
         Assert.DoesNotContain("secret", json);
         Assert.DoesNotContain("777", json);
         Assert.DoesNotContain("Real Name", json);
+        Assert.DoesNotContain("Secret Owner", json);
         Assert.True(AddressText.TryReadCode(code, out var copy));
         Assert.True(copy.SameAddress(card));
         Assert.Equal((0, 0, "", Accessory.None), (copy.Visits, copy.BirthMonth, copy.Note, copy.Accessory));

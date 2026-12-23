@@ -7,7 +7,7 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="..\..\KittyList\Core\Models.cs;..\..\KittyList\Core\AddressText.cs;..\..\KittyList\Core\EstateText.cs;..\..\KittyList\Core\FriendTeleport.cs;..\..\KittyList\Core\ReleaseNotes.cs" LinkBase="Core" />
+    <Compile Include="..\..\KittyList\Core\Models.cs;..\..\KittyList\Core\AddressText.cs;..\..\KittyList\Core\EstateText.cs;..\..\KittyList\Core\FriendTeleport.cs;..\..\KittyList\Core\Den.cs;..\..\KittyList\Core\ReleaseNotes.cs" LinkBase="Core" />
     <EmbeddedResource Include="..\..\CHANGELOG.md" LogicalName="KittyList.CHANGELOG.md" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageReference Include="xunit.v3" Version="4.0.3" />

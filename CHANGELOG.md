@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.4.0.0 — December 2026
+
+- Friends can have more than one **den** now! Click the paw next to **Pounce!** to pick their cozy cottage (house),
+  cardboard box (apartment), cat tower (FC house) or blanket fort (shared estate).
+- Click the heart on a den to make it the favourite. **Pounce!** goes straight there.
+- **Add target** finds all their dens for you. For friends already in your book, click **Sniff out their dens** under
+  Edit.
+- Add a house a friend is a tenant of with **+ Shared estate**, under Edit.
+- New **Shared** button for a house you're a tenant of.
+- You can note a friend's FC room number, so you know which door to knock on.
+- New look: **Matcha green** kitty.
+
 ## 1.3.1.0 — December 2026
 
 - The ask-first setting now covers every trip, including **My home**, **FC house**, **Apartment** and

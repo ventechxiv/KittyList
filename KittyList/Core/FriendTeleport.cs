@@ -24,7 +24,9 @@ public static class FriendTeleport
     public static string? CommandFor(KittyCard card, IReadOnlyList<FriendEntry> friends)
     {
         if (card.Kind is not (CardKind.Friend or CardKind.FreeCompany)) return null;
-        var name = card.FriendName.Length > 0 ? card.FriendName : card.Name;
+        // A shared estate isn't on the friend's own list, but it is on the owner's.
+        var shared = card.FriendEstate == EstateKind.Shared;
+        var name = shared ? card.DenOwner : card.FriendName.Length > 0 ? card.FriendName : card.Name;
         if (friends.FirstOrDefault(f => f.HomeWorld == card.World && f.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) is not { } friend) return null;
 
         // Lifestream accepts part of a name, so leaving off the last letter avoids its own command words.
@@ -38,7 +40,7 @@ public static class FriendTeleport
     // "f" lets Lifestream choose: their own house, then an apartment, then the FC house.
     private static string HouseCommand(KittyCard card) => card.FriendEstate switch
     {
-        EstateKind.Private => "fh",
+        EstateKind.Private or EstateKind.Shared => "fh",
         EstateKind.Apartment => "fa",
         EstateKind.FreeCompany => "ff",
         _ => card.IsApartment ? "fa" : card.Kind == CardKind.FreeCompany ? "ff" : "f",

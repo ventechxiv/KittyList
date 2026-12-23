@@ -28,6 +28,7 @@ public static class CatPainter
         Coat.Chocolate => new(Rgb(0x9A6B4F), Rgb(0x74492F), Rgb(0xEBD3BD), Rgb(0xE8AFA5), Rgb(0x3E2518), Rgb(0x2B1810)),
         Coat.Lilac => new(Rgb(0xCDBDE6), Rgb(0xA995CC), Rgb(0xF5EFFC), Rgb(0xF6C3D6), Rgb(0x594A75), Rgb(0x4A3A6B)),
         Coat.Strawberry => new(Rgb(0xFBC0CC), Rgb(0xEE95A8), Rgb(0xFFF3F1), Rgb(0xFF9DB5), Rgb(0x7A3F50), Rgb(0x6B2F42)),
+        Coat.Matcha => new(Rgb(0xA5CF7E), Rgb(0x78A653), Rgb(0xF1F8E2), Rgb(0xF7C3C0), Rgb(0x3F5A2B), Rgb(0x2F4420)),
         Coat.CocoaBunny => new(Rgb(0xB98A6C), Rgb(0x96694D), Rgb(0xF6E6D6), Rgb(0xF3BDB4), Rgb(0x4F3122), Rgb(0x2F1C12)),
         Coat.GreyBunny => new(Rgb(0xB9BFCB), Rgb(0x949CAC), Rgb(0xEEF0F4), Rgb(0xF4BFCA), Rgb(0x474D5C), Rgb(0x2F3442)),
         Coat.PinkBunny => new(Rgb(0xFCD0DA), Rgb(0xF2AABB), Rgb(0xFFFFFF), Rgb(0xFF9DB5), Rgb(0x7E4657), Rgb(0x6B2F42)),
@@ -109,7 +110,7 @@ public static class CatPainter
             Stars(dl, P, u, time, seed);
         }
 
-        var tabby = coat is Coat.OrangeTabby or Coat.Grey or Coat.Cream or Coat.Chocolate or Coat.Lilac or Coat.Strawberry;
+        var tabby = coat is Coat.OrangeTabby or Coat.Grey or Coat.Cream or Coat.Chocolate or Coat.Lilac or Coat.Strawberry or Coat.Matcha;
         switch (coat)
         {
             case var _ when tabby:

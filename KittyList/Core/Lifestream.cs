@@ -22,6 +22,7 @@ public sealed class Lifestream
     private readonly ICallGateSubscriber<bool> home;
     private readonly ICallGateSubscriber<bool> freeCompany;
     private readonly ICallGateSubscriber<bool> apartment;
+    private readonly ICallGateSubscriber<bool?> hasShared;
     private readonly ICallGateSubscriber<(int Kind, int Ward, int Plot)?> currentPlot;
     private readonly ICallGateSubscriber<List<LifestreamAddress>> addressBook;
 
@@ -37,6 +38,7 @@ public sealed class Lifestream
         this.home = pi.GetIpcSubscriber<bool>("Lifestream.TeleportToHome");
         this.freeCompany = pi.GetIpcSubscriber<bool>("Lifestream.TeleportToFC");
         this.apartment = pi.GetIpcSubscriber<bool>("Lifestream.TeleportToApartment");
+        this.hasShared = pi.GetIpcSubscriber<bool?>("Lifestream.HasSharedEstate");
         this.currentPlot = pi.GetIpcSubscriber<(int Kind, int Ward, int Plot)?>("Lifestream.GetCurrentPlotInfo");
         this.addressBook = pi.GetIpcSubscriber<List<LifestreamAddress>>("Lifestream.GetAddressBookEntries");
     }
@@ -62,6 +64,12 @@ public sealed class Lifestream
     public bool GoToFreeCompany() => this.Try(() => this.freeCompany.InvokeFunc());
 
     public bool GoToApartment() => this.Try(() => this.apartment.InvokeFunc());
+
+    /// <summary>A house you're a tenant of. With more than one, Lifestream goes to the one you prefer in its settings.</summary>
+    public bool GoToShared() => this.Command("shared");
+
+    /// <summary>Null when Lifestream can't tell.</summary>
+    public bool? HasShared() => this.Try(() => this.hasShared.InvokeFunc());
 
     /// <summary>The plot you're standing on, or null. Lifestream counts wards and plots from 0; we count from 1.</summary>
     public (District District, int Ward, int Plot)? CurrentPlot()
