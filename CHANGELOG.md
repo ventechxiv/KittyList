@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0.0 — December 2026
+
+- New setting under More: **Turn on asking before a pounce**. It shows a quick "are you sure?" before teleporting to
+  somebody's house. It's off unless you turn it on.
+- Hover over the options under More to see what they do.
+
 ## 1.2.1.0 — December 2026
 
 - Fixed **Pounce!** running through the ward when the game hadn't loaded your friend list yet. It now loads the list
