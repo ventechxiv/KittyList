@@ -17,6 +17,7 @@ public sealed class BookWindow : Window
     private static readonly string[] Greetings = ["Who are we visiting?", "Every house has a warm spot.", "If it fits, I sits.", "Mrrp?", "Tail up, let's go!"];
 
     private readonly Plugin plugin;
+    private readonly DenPicker denPicker = new();
     private readonly Dictionary<Guid, double> lovedUntil = [];
     private readonly string greeting = Greetings[Random.Shared.Next(Greetings.Length)];
     private double mascotLovedUntil;
@@ -38,7 +39,7 @@ public sealed class BookWindow : Window
         this.plugin = plugin;
         this.Size = new Vector2(500, 640);
         this.SizeCondition = ImGuiCond.FirstUseEver;
-        this.SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(440, 420), MaximumSize = new Vector2(1600, 1600) };
+        this.SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(470, 420), MaximumSize = new Vector2(1600, 1600) };
     }
 
     private Configuration Config => this.plugin.Config;
@@ -113,13 +114,17 @@ public sealed class BookWindow : Window
 
     private void DrawShortcuts()
     {
-        var width = (ImGui.GetContentRegionAvail().X - (ImGui.GetStyle().ItemSpacing.X * 3)) / 4;
+        var width = (ImGui.GetContentRegionAvail().X - (ImGui.GetStyle().ItemSpacing.X * 4)) / 5;
+        using var snug = ImRaii.PushStyle(ImGuiStyleVar.FramePadding, new Vector2(2, 5) * Scale);
         var button = new Vector2(width, 30 * Scale);
         if (ImGui.Button("My home", button)) this.plugin.GoHome();
         ImGui.SameLine();
         if (ImGui.Button("FC house", button)) this.plugin.GoToFreeCompany();
         ImGui.SameLine();
         if (ImGui.Button("Apartment", button)) this.plugin.GoToApartment();
+        ImGui.SameLine();
+        if (ImGui.Button("Shared", button)) this.plugin.GoToShared();
+        Tip("A house you're a tenant of");
         ImGui.SameLine();
         if (this.AccentButton("Zoomies!", button)) this.plugin.Zoomies();
         Tip("Pounce to a random friend on this data center");
@@ -313,7 +318,8 @@ public sealed class BookWindow : Window
         if (petting) ImGui.SetTooltip(card.Note.Length > 0 ? card.Note : "Click to pet");
 
         // Text.
-        var buttonWidth = 86 * Scale;
+        var hasDens = card.Dens.Count > 0;
+        var buttonWidth = (hasDens ? 120 : 86) * Scale;
         var textX = portraitAt.X + portrait + (12 * Scale);
         var textWidth = at.X + size.X - buttonWidth - (22 * Scale) - textX;
         var lineHeight = ImGui.GetTextLineHeight() + (3 * Scale);
@@ -340,7 +346,21 @@ public sealed class BookWindow : Window
         ImGui.SetCursorScreenPos(new Vector2(right + small + (6 * Scale), at.Y + (12 * Scale)));
         if (ImGui.Button("Edit", new Vector2(buttonWidth - small - (6 * Scale), small))) this.StartEditing(card.Clone());
         ImGui.SetCursorScreenPos(new Vector2(right, at.Y + size.Y - (46 * Scale)));
-        if (this.AccentButton("Pounce!", new Vector2(buttonWidth, 34 * Scale))) this.plugin.Pounce(card);
+        if (this.AccentButton("Pounce!", new Vector2(86, 34) * Scale)) this.plugin.Pounce(card);
+        if (hasDens)
+        {
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip($"Goes to: {Labels.Hideout(Dens.KindOf(card)).ToLowerInvariant()}");
+            ImGui.SetCursorScreenPos(new Vector2(right + (90 * Scale), at.Y + size.Y - (46 * Scale)));
+            if (ImGui.Button("##dens", new Vector2(30, 34) * Scale))
+            {
+                this.denPicker.Forget();
+                ImGui.OpenPopup("dens");
+            }
+
+            CatPainter.Paw(dl, (ImGui.GetItemRectMin() + ImGui.GetItemRectMax()) / 2, 20 * Scale, ImGui.GetColorU32(this.Theme.Text));
+            Tip("Pick a den");
+            this.DrawDenPicker(card);
+        }
 
         if (hovered && ImGui.IsMouseReleased(ImGuiMouseButton.Right)) ImGui.OpenPopup("menu");
         this.DrawCardMenu(card);
@@ -350,6 +370,17 @@ public sealed class BookWindow : Window
             dl.AddText(new Vector2(textX, y), ImGui.GetColorU32(colour), text);
             y += lineHeight;
         }
+    }
+
+    private void DrawDenPicker(KittyCard card)
+    {
+        using var popup = ImRaii.Popup("dens");
+        if (!popup.Success) return;
+        var picked = this.denPicker.Draw(card, this.Theme, Scale, out var favouriteChanged);
+        if (favouriteChanged) this.Config.Save();
+        if (picked == null) return;
+        ImGui.CloseCurrentPopup();
+        this.plugin.Pounce(picked);
     }
 
     /// <summary>Ten paws like a loyalty card. Hover for the full story.</summary>
@@ -536,6 +567,8 @@ public sealed class BookWindow : Window
             Tip("Plots 31 to 60 are the subdivision");
         }
 
+        if (card.Kind is CardKind.Friend or CardKind.FreeCompany) this.DrawDenFields(card, field);
+
         ImGui.Separator();
         ImGui.SetNextItemWidth(field);
         this.EnumCombo("Birthday", card.BirthMonth, Enumerable.Range(0, 13), m => Months[m], m =>
@@ -549,12 +582,81 @@ public sealed class BookWindow : Window
         if (ImGui.InputTextWithHint("Note", "Garden, gift ideas, secret room...", ref note, 200)) card.Note = note;
     }
 
+    /// <summary>What sort of den the address is, and their other places.</summary>
+    private void DrawDenFields(KittyCard card, float field)
+    {
+        ImGui.SetNextItemWidth(field);
+        this.EnumCombo("Den", card.FriendEstate, Enum.GetValues<EstateKind>(), Labels.Of, v =>
+        {
+            card.FriendEstate = v;
+            if (v != EstateKind.Unknown) card.IsApartment = v == EstateKind.Apartment;
+        });
+        Tip("What sort of place this address is");
+        if (card.FriendEstate == EstateKind.Shared) card.DenOwner = OwnerField(card.DenOwner, field);
+        if (card.FriendEstate == EstateKind.FreeCompany || card.Dens.Any(d => d.Kind == EstateKind.FreeCompany))
+        {
+            card.FcRoom = NumberField("FC room", card.FcRoom, 0, 512, field);
+            Tip("Just a reminder for you. Leave it at 0 if they don't have one");
+        }
+
+        ImGui.Spacing();
+        using (ImRaii.Disabled(this.plugin.FriendHouses.Searching || !Plugin.PlayerState.IsLoaded))
+        {
+            if (ImGui.Button("Sniff out their dens")) this.plugin.FriendHouses.LookAgain(card);
+        }
+
+        Tip("Looks up their house, apartment and FC house on your friend list");
+        ImGui.SameLine();
+        using (ImRaii.Disabled(card.Dens.Count >= Dens.Most))
+        {
+            if (ImGui.Button("+ Shared estate")) card.Dens.Add(new Den { Kind = EstateKind.Shared });
+        }
+
+        Tip("Add a house they're a tenant of");
+
+        Den? remove = null, favourite = null;
+        for (var i = 0; i < card.Dens.Count; i++)
+        {
+            var den = card.Dens[i];
+            using var id = ImRaii.PushId($"den{i}");
+            ImGui.Separator();
+            ImGui.AlignTextToFramePadding();
+            ImGui.Text($"{Labels.Hideout(den.Kind)}: {Labels.Place(Dens.At(card, den))}");
+            if (den.Kind == EstateKind.Shared)
+            {
+                ImGui.SetNextItemWidth(field);
+                this.EnumCombo("District", den.District, Labels.Districts, Labels.Of, v => den.District = v);
+                den.Ward = NumberField("Ward", den.Ward, 1, 30, field);
+                den.Plot = NumberField("Plot", den.Plot, 1, 60, field);
+                den.Owner = OwnerField(den.Owner, field);
+            }
+
+            if (ImGui.Button("Make favourite")) favourite = den;
+            Tip("Pounce! goes to the favourite");
+            ImGui.SameLine();
+            if (ImGui.Button("Forget this den")) remove = den;
+        }
+
+        if (remove != null) card.Dens.Remove(remove);
+        if (favourite != null) Dens.MakeFavourite(card, favourite);
+    }
+
+    private static string OwnerField(string owner, float width)
+    {
+        ImGui.SetNextItemWidth(width);
+        ImGui.InputTextWithHint("Owner", "Full name, if they're your friend too", ref owner, 40);
+        Tip("If the owner is on your friend list, Pounce teleports right to the house.\nOtherwise it goes through the ward.");
+        return owner;
+    }
+
     /// <summary>How the search for a friend's house went, and a choice when they have more than one.</summary>
     private void DrawFriendHouses(KittyCard card)
     {
         var houses = this.plugin.FriendHouses;
         if (houses.Status.Length > 0) this.SoftText(houses.Status);
-        if (houses.Found.Count < 2) return;
+
+        // Usually they're all sorted into dens. This is only for when the game didn't say which is which.
+        if (houses.Found.Count < 2 || houses.Found.All(h => h.Kind != EstateKind.Unknown)) return;
         for (var i = 0; i < houses.Found.Count; i++)
         {
             if (i > 0) ImGui.SameLine();

@@ -18,7 +18,7 @@ A kitty address book for FINAL FANTASY XIV. Every house gets its own cat, and cl
 |---|---|
 | `/kitty` | Open or close the book |
 | `/kitty miso` | Pounce to a friend (part of the name is enough) |
-| `/kitty home`, `fc`, `apartment` | Your own places |
+| `/kitty home`, `fc`, `apartment`, `shared` | Your own places |
 | `/kitty zoomies` | A random friend's house on this data center |
 | `/kitty add` | Add the friend you're targeting, with their address if the game shares it |
 | `/kitty save Miso` | Save the plot you're standing on |
@@ -45,6 +45,16 @@ If it can't teleport to a friend, it tells you why and stays put.
 
 Everything else, and any trip to another data center, goes to the ward and walks to the plot. To do that for a friend too,
 right-click their card and pick **Go through the ward**.
+
+### More than one den
+
+Friends with several places get a paw button next to **Pounce!** Click it to pick one, or click a heart to choose where
+**Pounce!** goes. **Add target** finds a friend's house, apartment and FC house. For friends already in your book, use
+**Sniff out their dens** under **Edit**.
+
+The game doesn't list houses a friend is a tenant of, so add those with **+ Shared estate**. If you fill in the owner and
+they're on your friend list too, Pounce teleports right there. Otherwise it goes through the ward. It can't take you
+inside to an FC room, but you can note the number.
 
 Want a chance to change your mind first? Pick **Turn on asking before a teleport** under **More**. Trips to another data
 center always ask.

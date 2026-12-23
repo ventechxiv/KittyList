@@ -24,6 +24,7 @@ public sealed unsafe class FriendHouses(IGameGui gui, IPluginLog log)
     private static readonly TimeSpan SettleTime = TimeSpan.FromSeconds(0.5);
 
     private KittyCard? card;
+    private bool keepFavourite;
     private DateTime startedUtc;
     private DateTime nextLookUtc;
     private DateTime sameSinceUtc;
@@ -60,7 +61,8 @@ public sealed unsafe class FriendHouses(IGameGui gui, IPluginLog log)
     }
 
     /// <summary>Looks up the friend's houses and fills in <paramref name="newCard"/> when the game answers.</summary>
-    public void Look(KittyCard newCard, ulong contentId)
+    /// <param name="keep">True for a card that already had an address, so its favourite doesn't change.</param>
+    public void Look(KittyCard newCard, ulong contentId, bool keep = false)
     {
         this.Reset();
         var agent = AgentFriendlist.Instance();
@@ -78,10 +80,34 @@ public sealed unsafe class FriendHouses(IGameGui gui, IPluginLog log)
         }
 
         this.card = newCard;
+        this.keepFavourite = keep;
         this.startedUtc = this.sameSinceUtc = DateTime.UtcNow;
         this.Searching = true;
         this.Status = "Sniffing out their house...";
         agent->OpenFriendEstateTeleportation(contentId);
+    }
+
+    /// <summary>Looks up the places of a friend who's already in the book.</summary>
+    public void LookAgain(KittyCard friendCard)
+    {
+        var name = friendCard.FriendName.Length > 0 ? friendCard.FriendName : friendCard.Name;
+        ulong id = 0;
+        var list = InfoProxyFriendList.Instance();
+        if (list != null)
+        {
+            foreach (ref readonly var f in list->CharDataSpan)
+                if (f.HomeWorld == friendCard.World && f.NameString.Equals(name, StringComparison.OrdinalIgnoreCase)) id = f.ContentId;
+        }
+
+        if (id != 0)
+        {
+            this.Look(friendCard, id, keep: true);
+            return;
+        }
+
+        this.Reset();
+        this.LoadFriendList();
+        this.Status = $"I can't see {name} on your friend list yet. Try again in a moment.";
     }
 
     /// <summary>Forgets the current search, for example when the editor closes.</summary>
@@ -113,9 +139,9 @@ public sealed unsafe class FriendHouses(IGameGui gui, IPluginLog log)
             if (seen.Count > 0 && now - this.sameSinceUtc >= SettleTime)
             {
                 this.Found = seen;
-                seen[0].ApplyTo(this.card);
+                Dens.Fill(this.card, seen, this.keepFavourite);
                 this.Searching = false;
-                this.Status = seen.Count == 1 ? "Found their house!" : "Found more than one. Which should I save?";
+                this.Status = seen.Count == 1 ? "Found their den!" : $"Found {seen.Count} dens!";
                 window->Close(true);
             }
             else if (now - this.startedUtc > GiveUpAfter)

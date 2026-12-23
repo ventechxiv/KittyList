@@ -43,7 +43,10 @@ public sealed class Plugin : IDalamudPlugin
     private readonly Random random = new();
     private DateTime nextCheckUtc;
     private DateTime travelStartedUtc;
-    private Guid? standingAt;
+    private KittyCard? standingAt;
+
+    // Whose place we last pounced to, so the right friend gets the stamp when several share an FC house.
+    private Guid? headingTo;
 
     // A friend to teleport to once we reach their world, and the friend we're teleporting to right now.
     private KittyCard? friendAfterWorldTrip;
@@ -96,7 +99,7 @@ public sealed class Plugin : IDalamudPlugin
         {
             CommandManager.AddHandler(name, new CommandInfo(this.OnCommand)
             {
-                HelpMessage = "Open KittyList. Add a friend's name to pounce there, or: home, fc, apartment, zoomies, add (your targeted friend), save <name>, stop, calendar, birthdays, changelog.",
+                HelpMessage = "Open KittyList. Add a friend's name to pounce there, or: home, fc, apartment, shared, zoomies, add (your targeted friend), save <name>, stop, calendar, birthdays, changelog.",
                 ShowInHelp = name == CommandNames[0],
             });
         }
@@ -124,7 +127,7 @@ public sealed class Plugin : IDalamudPlugin
     public void Pounce(KittyCard card)
     {
         if (!this.ReadyToTravel()) return;
-        if (!this.IsSameDataCenter(card) || (this.Config.ConfirmPounce && this.standingAt != card.Id))
+        if (!this.IsSameDataCenter(card) || (this.Config.ConfirmPounce && !this.IsStandingAt(card)))
         {
             this.Ask(this.IsSameDataCenter(card)
                 ? new PendingTrip("Ready to pounce?", $"Pounce to {card.Name}?", Labels.Address(card, this.WorldName(card.World)), () => this.PounceNow(card))
@@ -145,15 +148,19 @@ public sealed class Plugin : IDalamudPlugin
     private void PounceNow(KittyCard card)
     {
         if (!this.ReadyToTravel()) return;
-        if (this.standingAt == card.Id)
+        this.headingTo = card.Id;
+        if (this.IsStandingAt(card))
         {
             this.Say($"You're already at {card.Name}'s place!");
             return;
         }
 
-        if (card.Kind is CardKind.Friend or CardKind.FreeCompany && this.IsSameDataCenter(card)) this.FindFriend(card);
+        var mystery = card.FriendEstate == EstateKind.Shared && card.DenOwner.Length == 0;
+        if (card.Kind is CardKind.Friend or CardKind.FreeCompany && !mystery && this.IsSameDataCenter(card)) this.FindFriend(card);
         else this.GoThroughWard(card);
     }
+
+    private bool IsStandingAt(KittyCard card) => this.standingAt is { } here && here.Id == card.Id && here.SameAddress(card);
 
     /// <summary>First step of an estate teleport. The game may still have to load the friend list, so this takes a moment.</summary>
     private void FindFriend(KittyCard card)
@@ -188,9 +195,9 @@ public sealed class Plugin : IDalamudPlugin
         {
             Log.Information($"No estate teleport: {loaded} friends loaded, friend list usable: {this.FriendHouses.FriendListWorks}, card kind: {card.Kind}");
             this.EndTrip();
-            if (card.Kind == CardKind.FreeCompany && loaded > 0)
+            if (card.FriendEstate == EstateKind.Shared || (card.Kind == CardKind.FreeCompany && loaded > 0))
             {
-                // The card is probably named after the FC, not a friend.
+                // The owner isn't a friend, or the card is named after the FC.
                 this.GoThroughWard(card);
                 return;
             }
@@ -239,11 +246,18 @@ public sealed class Plugin : IDalamudPlugin
 
     public void GoToApartment() => this.Shortcut(this.Lifestream.GoToApartment, "your apartment");
 
+    /// <summary>A house you're a tenant of.</summary>
+    public void GoToShared()
+    {
+        if (this.Lifestream.HasShared() == false) this.Say("You aren't a tenant in anybody's house yet.");
+        else this.Shortcut(this.Lifestream.GoToShared, "your shared estate");
+    }
+
     /// <summary>A random friend's house, but only ones that don't need a data center trip.</summary>
     public void Zoomies()
     {
         var dc = this.DataCenterOf(PlayerState.CurrentWorld.RowId);
-        var options = this.Config.Cards.Where(c => c.Kind == CardKind.Friend && c.Id != this.standingAt && this.DataCenterOf(c.World) == dc).ToList();
+        var options = this.Config.Cards.Where(c => c.Kind == CardKind.Friend && c.Id != this.standingAt?.Id && this.DataCenterOf(c.World) == dc).ToList();
         if (options.Count == 0) this.Say("No other friends on this data center to zoom to yet.");
         else this.Pounce(options[this.random.Next(options.Count)]);
     }
@@ -413,10 +427,11 @@ public sealed class Plugin : IDalamudPlugin
         if (!PlayerState.IsLoaded || !this.Lifestream.Available) return;
 
         var world = PlayerState.CurrentWorld.RowId;
-        var here = this.Config.Cards.FirstOrDefault(c => c.World == world && this.Lifestream.IsHere(c));
-        var arrived = here != null && here.Id != this.standingAt;
-        this.standingAt = here?.Id;
-        if (arrived) this.StampVisit(here!, now);
+        var places = this.Config.Cards.Where(c => c.World == world).SelectMany(Dens.Places).Where(this.Lifestream.IsHere).ToList();
+        var here = places.Find(this.IsStandingAt) ?? places.Find(p => p.Id == this.headingTo) ?? places.FirstOrDefault();
+        var arrived = here != null && !this.IsStandingAt(here);
+        this.standingAt = here?.Clone();
+        if (arrived) this.StampVisit(this.Config.Cards.First(c => c.Id == here!.Id), now);
     }
 
     private void StampVisit(KittyCard card, DateTime now)
@@ -480,6 +495,7 @@ public sealed class Plugin : IDalamudPlugin
             case "home": this.GoHome(); return;
             case "fc": this.GoToFreeCompany(); return;
             case "apartment": this.GoToApartment(); return;
+            case "shared": this.GoToShared(); return;
             case "zoomies": this.Zoomies(); return;
             case "stop": this.StopTravel(); return;
             case "add": this.AddTarget(); return;

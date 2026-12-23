@@ -3,6 +3,7 @@ global using LifestreamAddress = (string Name, int World, int City, int Ward, in
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace KittyList.Core;
 
@@ -27,6 +28,7 @@ public enum Coat
     CocoaBunny, GreyBunny, PinkBunny, NightBunny,
     BlueLizard, PurpleLizard, PinkLizard, NightLizard,
     GalaxyKitty, GalaxyBunny, GalaxyLizard,
+    Matcha,
 }
 
 /// <summary>One is unlocked at each purr level. Saved by number, so add new ones at the end.</summary>
@@ -47,6 +49,15 @@ public class KittyCard
     public string FriendName { get; set; } = "";
     public EstateKind FriendEstate { get; set; } = EstateKind.Unknown;
 
+    /// <summary>Who owns the address on this card, when it's a shared estate.</summary>
+    public string DenOwner { get; set; } = "";
+
+    /// <summary>Their other places. The card's own address is the favourite.</summary>
+    public List<Den> Dens { get; set; } = [];
+
+    /// <summary>Their room inside the FC house, or 0 if unknown.</summary>
+    public int FcRoom { get; set; }
+
     public uint World { get; set; }
     public District District { get; set; } = District.Mist;
     public int Ward { get; set; } = 1;
@@ -60,7 +71,12 @@ public class KittyCard
     public int BirthMonth { get; set; }
     public int BirthDay { get; set; }
 
-    public KittyCard Clone() => (KittyCard)this.MemberwiseClone();
+    public KittyCard Clone()
+    {
+        var copy = (KittyCard)this.MemberwiseClone();
+        copy.Dens = this.Dens.ConvertAll(d => d.Clone());
+        return copy;
+    }
 
     public bool SameAddress(KittyCard o) =>
         this.World == o.World && this.District == o.District && this.Ward == o.Ward && this.IsApartment == o.IsApartment
@@ -87,6 +103,19 @@ public class KittyCard
         this.Note = Limit(this.Note, 200);
         this.FriendName = Limit(this.FriendName, 40);
         if (!Enum.IsDefined(this.FriendEstate)) this.FriendEstate = EstateKind.Unknown;
+        this.DenOwner = this.FriendEstate == EstateKind.Shared ? Limit(this.DenOwner, 40) : "";
+        this.FcRoom = Math.Clamp(this.FcRoom, 0, 512);
+        this.Dens = (this.Dens ?? []).Where(d => d != null).Take(Core.Dens.Most).ToList();
+        foreach (var den in this.Dens)
+        {
+            if (!Enum.IsDefined(den.Kind)) den.Kind = EstateKind.Unknown;
+            if (!Enum.IsDefined(den.District)) den.District = District.Mist;
+            den.Owner = den.Kind == EstateKind.Shared ? Limit(den.Owner, 40) : "";
+            den.Ward = Math.Clamp(den.Ward, 1, 30);
+            den.Plot = Math.Clamp(den.Plot, 1, 60);
+            den.Apartment = Math.Clamp(den.Apartment, 1, 90);
+        }
+
         this.Ward = Math.Clamp(this.Ward, 1, 30);
         this.Plot = Math.Clamp(this.Plot, 1, 60);
         this.Apartment = Math.Clamp(this.Apartment, 1, 90);
@@ -143,7 +172,7 @@ public static class Labels
         _ => k.ToString(),
     };
 
-    public static readonly Coat[] Kitties = [Coat.OrangeTabby, Coat.Tuxedo, Coat.Calico, Coat.Siamese, Coat.Grey, Coat.Snow, Coat.Void, Coat.Cream, Coat.Chocolate, Coat.Lilac, Coat.Strawberry, Coat.GalaxyKitty];
+    public static readonly Coat[] Kitties = [Coat.OrangeTabby, Coat.Tuxedo, Coat.Calico, Coat.Siamese, Coat.Grey, Coat.Snow, Coat.Void, Coat.Cream, Coat.Chocolate, Coat.Lilac, Coat.Strawberry, Coat.Matcha, Coat.GalaxyKitty];
     public static readonly Coat[] Bunnies = [Coat.Bunny, Coat.CocoaBunny, Coat.GreyBunny, Coat.PinkBunny, Coat.NightBunny, Coat.GalaxyBunny];
     public static readonly Coat[] Lizards = [Coat.Lizard, Coat.BlueLizard, Coat.PurpleLizard, Coat.PinkLizard, Coat.NightLizard, Coat.GalaxyLizard];
 
@@ -162,6 +191,7 @@ public static class Labels
     {
         Coat.OrangeTabby => "Orange tabby",
         Coat.Void => "Void kitty",
+        Coat.Matcha => "Matcha green",
         Coat.Bunny => "Cream bunny",
         Coat.CocoaBunny => "Cocoa bunny",
         Coat.GreyBunny => "Grey bunny",
@@ -178,13 +208,33 @@ public static class Labels
         _ => c.ToString(),
     };
 
-    public static string Address(KittyCard c, string world)
+    public static string Address(KittyCard c, string world) => $"{world}, {Place(c)}";
+
+    /// <summary>The address without the world.</summary>
+    public static string Place(KittyCard c)
     {
         var place = c.IsApartment
             ? $"{(c.Subdivision ? "subdivision, " : "")}apartment {c.Apartment}"
             : $"plot {c.Plot}";
-        return $"{world}, {Of(c.District)}, ward {c.Ward}, {place}";
+        return $"{Of(c.District)}, ward {c.Ward}, {place}";
     }
+
+    public static string Of(EstateKind k) => k switch
+    {
+        EstateKind.Private => "House",
+        EstateKind.FreeCompany => "FC house",
+        EstateKind.Shared => "Shared estate",
+        EstateKind.Unknown => "Not sure",
+        _ => k.ToString(),
+    };
+
+    public static string Hideout(EstateKind k) => k switch
+    {
+        EstateKind.Apartment => "Cardboard box",
+        EstateKind.FreeCompany => "Cat tower",
+        EstateKind.Shared => "Blanket fort",
+        _ => "Cozy cottage",
+    };
 
     public static string Of(Accessory a) => a switch
     {
