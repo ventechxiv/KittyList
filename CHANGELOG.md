@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1.0 — December 2026
+
+- The ask-first setting now covers every trip, including **My home**, **FC house**, **Apartment** and
+  **Go through the ward**. It's called **Turn on asking before a teleport** now.
+
 ## 1.3.0.0 — December 2026
 
 - New setting under More: **Turn on asking before a pounce**. It shows a quick "are you sure?" before teleporting to

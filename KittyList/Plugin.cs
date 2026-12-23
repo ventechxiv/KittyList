@@ -66,8 +66,10 @@ public sealed class Plugin : IDalamudPlugin
     /// <summary>Where we're travelling right now, for the footer. Null when idle.</summary>
     public string? TravellingTo { get; private set; }
 
-    /// <summary>A trip waiting for a yes: to another data center, or any Pounce if the setting is on.</summary>
-    public KittyCard? AwaitingConfirm { get; set; }
+    /// <summary>A trip waiting for a yes: to another data center, or any trip if the setting is on.</summary>
+    public PendingTrip? AwaitingConfirm { get; set; }
+
+    public sealed record PendingTrip(string Title, string Question, string Detail, System.Action Go);
 
     public Plugin()
     {
@@ -124,17 +126,24 @@ public sealed class Plugin : IDalamudPlugin
         if (!this.ReadyToTravel()) return;
         if (!this.IsSameDataCenter(card) || (this.Config.ConfirmPounce && this.standingAt != card.Id))
         {
-            this.AwaitingConfirm = card;
-            this.book.IsOpen = true;
+            this.Ask(this.IsSameDataCenter(card)
+                ? new PendingTrip("Ready to pounce?", $"Pounce to {card.Name}?", Labels.Address(card, this.WorldName(card.World)), () => this.PounceNow(card))
+                : new PendingTrip("Long trip!", $"{card.Name} lives on another data center.", $"Going to {this.WorldName(card.World)} logs you out and back in.", () => this.PounceNow(card)));
             return;
         }
 
         this.PounceNow(card);
     }
 
-    public void PounceNow(KittyCard card)
+    /// <summary>Shows the "are you sure?" box in the book.</summary>
+    private void Ask(PendingTrip trip)
     {
-        this.AwaitingConfirm = null;
+        this.AwaitingConfirm = trip;
+        this.book.IsOpen = true;
+    }
+
+    private void PounceNow(KittyCard card)
+    {
         if (!this.ReadyToTravel()) return;
         if (this.standingAt == card.Id)
         {
@@ -194,9 +203,17 @@ public sealed class Plugin : IDalamudPlugin
     }
 
     /// <summary>Travels to the saved address: teleport to the ward, then walk to the plot.</summary>
-    public void GoThroughWard(KittyCard card)
+    private void GoThroughWard(KittyCard card)
     {
         if (this.ReadyToTravel() && this.Lifestream.GoTo(card)) this.BeginTrip(card.Name);
+    }
+
+    /// <summary>The right-click option. Asks first if the setting is on.</summary>
+    public void WalkThroughWard(KittyCard card)
+    {
+        if (!this.ReadyToTravel()) return;
+        if (this.Config.ConfirmPounce) this.Ask(new PendingTrip("Ready to go?", $"Go to {card.Name} through the ward?", Labels.Address(card, this.WorldName(card.World)), () => this.GoThroughWard(card)));
+        else this.GoThroughWard(card);
     }
 
     /// <summary>Straight to the house, like Estate Teleportation on the friend list.</summary>
@@ -216,7 +233,7 @@ public sealed class Plugin : IDalamudPlugin
         else this.EndTrip();
     }
 
-    public void GoHome() => this.Shortcut(this.Lifestream.GoHome, "home");
+    public void GoHome() => this.Shortcut(this.Lifestream.GoHome, "your home");
 
     public void GoToFreeCompany() => this.Shortcut(this.Lifestream.GoToFreeCompany, "the FC house");
 
@@ -239,7 +256,14 @@ public sealed class Plugin : IDalamudPlugin
 
     private void Shortcut(Func<bool> go, string label)
     {
-        if (this.ReadyToTravel() && go()) this.BeginTrip(label);
+        if (!this.ReadyToTravel()) return;
+        if (this.Config.ConfirmPounce) this.Ask(new PendingTrip("Ready to go?", $"Teleport to {label}?", "", Go));
+        else Go();
+
+        void Go()
+        {
+            if (this.ReadyToTravel() && go()) this.BeginTrip(label);
+        }
     }
 
     private void BeginTrip(string label)
