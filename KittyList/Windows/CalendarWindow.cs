@@ -152,7 +152,7 @@ public sealed class CalendarWindow : Window
             if (ImGui.InvisibleButton($"day{date.Day}", cell - (gap * 2))) this.showCard(kitties[0]);
             var hovered = ImGui.IsItemHovered();
             var time = ImGui.GetTime();
-            CatPainter.Head(dl, centre + new Vector2(0, 7 * scale), 34 * scale, kitties[0].Coat, today || hovered ? Mood.Happy : Mood.Awake, time, date.Day, partyHat: true, accessory: kitties[0].Accessory);
+            CatPainter.Head(dl, centre + new Vector2(0, 7 * scale), 34 * scale, kitties[0], today || hovered ? Mood.Happy : Mood.Awake, time, date.Day, partyHat: true);
             if (kitties.Count > 1) dl.AddText(at + new Vector2(cell.X - (22 * scale), 2 * scale), ImGui.GetColorU32(this.Theme.Text), $"+{kitties.Count - 1}");
             if (hovered) ImGui.SetTooltip($"{string.Join("\n", kitties.Select(k => k.Name))}\n\nClick to find their card");
         }

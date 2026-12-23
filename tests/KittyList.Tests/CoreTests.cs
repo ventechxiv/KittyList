@@ -68,6 +68,8 @@ public class CoreTests
     [InlineData(10, Coat.Chocolate)]
     [InlineData(20, Coat.NightLizard)]
     [InlineData(23, Coat.GalaxyLizard)]
+    [InlineData(24, Coat.Matcha)]
+    [InlineData(27, Coat.CustomLizard)]
     [InlineData(99, Coat.OrangeTabby)]
     public void SavedLooksKeepTheirNumbers(int saved, Coat expected)
     {
@@ -85,6 +87,58 @@ public class CoreTests
 
     [Fact]
     public void EditorListsEveryLookOnce() => Assert.Equal(Enum.GetValues<Coat>(), Labels.Looks.Order());
+
+    [Fact]
+    public void CustomColoursTravelInPawCodesAndStayOutOfOthers()
+    {
+        var card = new KittyCard { Name = "Miso", Coat = Coat.CustomBunny, Colours = new() { Fur = 0x123456, Eyes = 0xFF00AA, Shimmer = true } };
+        Assert.True(AddressText.TryReadCode(AddressText.ToCode(card), out var read));
+        Assert.Equal(Coat.CustomBunny, read.Coat);
+        Assert.Equal(card.Colours.Pack(), read.Colours.Pack());
+
+        card.Coat = Coat.Snow;
+        Assert.True(AddressText.TryReadCode(AddressText.ToCode(card), out read));
+        Assert.Equal(new CustomColours().Pack(), read.Colours.Pack());
+    }
+
+    [Fact]
+    public void CustomColoursHandleOldAndOddBooks()
+    {
+        var old = JsonSerializer.Deserialize<KittyCard>("""{"Name":"Miso","Colours":null}""")!;
+        old.Tidy();
+        Assert.Equal(new CustomColours().Pack(), old.Colours.Pack());
+        Assert.Equal(new CustomColours().Pack(), CustomColours.Unpack([1, 2]).Pack());
+        Assert.Equal(0xFFFFFFu, CustomColours.Unpack([uint.MaxValue, 0, 0, 0, 0, 0]).Fur);
+    }
+
+    [Fact]
+    public void EditingColoursLeavesTheSavedCardAlone()
+    {
+        var card = new KittyCard();
+        var before = card.Colours.Fur;
+        card.Clone().Colours.Fur = 0x010203;
+        Assert.Equal(before, card.Colours.Fur);
+    }
+
+    [Theory]
+    [InlineData(0xFF0000)]
+    [InlineData(0x00FF00)]
+    [InlineData(0x2040C0)]
+    [InlineData(0x808080)]
+    [InlineData(0x000000)]
+    [InlineData(0xFFFFFF)]
+    public void ColoursSurviveTheTripThroughHsv(uint rgb)
+    {
+        var (h, s, v) = CustomColours.ToHsv(rgb);
+        Assert.Equal(rgb, CustomColours.FromHsv(h, s, v));
+    }
+
+    [Fact]
+    public void GreyFurStillShimmers()
+    {
+        var c = new CustomColours { Fur = 0x808080 };
+        Assert.NotEqual(c.ShimmerAt(0), c.ShimmerAt(0.5));
+    }
 
     private static readonly Estate House = new(EstateKind.Private, District.Goblet, 5, false, 12, false);
     private static readonly Estate Flat = new(EstateKind.Apartment, District.Mist, 5, true, 14, true);

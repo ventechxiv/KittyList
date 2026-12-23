@@ -29,6 +29,7 @@ public enum Coat
     BlueLizard, PurpleLizard, PinkLizard, NightLizard,
     GalaxyKitty, GalaxyBunny, GalaxyLizard,
     Matcha,
+    CustomKitty, CustomBunny, CustomLizard,
 }
 
 /// <summary>One is unlocked at each purr level. Saved by number, so add new ones at the end.</summary>
@@ -42,6 +43,9 @@ public class KittyCard
     public string Note { get; set; } = "";
     public CardKind Kind { get; set; } = CardKind.Friend;
     public Coat Coat { get; set; } = Coat.OrangeTabby;
+
+    /// <summary>Only used when the look is one of the custom ones.</summary>
+    public CustomColours Colours { get; set; } = new();
     public Accessory Accessory { get; set; } = Accessory.None;
     public bool Favourite { get; set; }
 
@@ -74,6 +78,7 @@ public class KittyCard
     public KittyCard Clone()
     {
         var copy = (KittyCard)this.MemberwiseClone();
+        copy.Colours = this.Colours.Clone();
         copy.Dens = this.Dens.ConvertAll(d => d.Clone());
         return copy;
     }
@@ -122,6 +127,8 @@ public class KittyCard
         if (!Enum.IsDefined(this.District)) this.District = District.Mist;
         if (!Enum.IsDefined(this.Kind)) this.Kind = CardKind.Friend;
         if (!Enum.IsDefined(this.Coat)) this.Coat = Coat.OrangeTabby;
+        this.Colours ??= new();
+        this.Colours.Tidy();
         if (!Enum.IsDefined(this.Accessory) || !Labels.IsUnlocked(this.Accessory, this.Visits)) this.Accessory = Accessory.None;
         this.BirthMonth = Math.Clamp(this.BirthMonth, 0, 12);
         this.BirthDay = this.BirthMonth == 0 ? 0 : Math.Clamp(this.BirthDay, 1, DateTime.DaysInMonth(2024, this.BirthMonth));
@@ -177,7 +184,13 @@ public static class Labels
     public static readonly Coat[] Lizards = [Coat.Lizard, Coat.BlueLizard, Coat.PurpleLizard, Coat.PinkLizard, Coat.NightLizard, Coat.GalaxyLizard];
 
     /// <summary>Every look, in the order the editor lists them.</summary>
-    public static readonly Coat[] Looks = [.. Kitties, .. Bunnies, .. Lizards];
+    public static readonly Coat[] Looks = [.. Kitties, .. Bunnies, .. Lizards, Coat.CustomKitty, Coat.CustomBunny, Coat.CustomLizard];
+
+    public static bool IsBunny(Coat c) => c == Coat.CustomBunny || Array.IndexOf(Bunnies, c) >= 0;
+
+    public static bool IsLizard(Coat c) => c == Coat.CustomLizard || Array.IndexOf(Lizards, c) >= 0;
+
+    public static bool IsCustom(Coat c) => c is Coat.CustomKitty or Coat.CustomBunny or Coat.CustomLizard;
 
     /// <summary>The looks that suit a race, using the game's race numbers.</summary>
     public static Coat[] LooksForRace(byte race) => race switch
@@ -192,6 +205,9 @@ public static class Labels
         Coat.OrangeTabby => "Orange tabby",
         Coat.Void => "Void kitty",
         Coat.Matcha => "Matcha green",
+        Coat.CustomKitty => "Custom kitty",
+        Coat.CustomBunny => "Custom bunny",
+        Coat.CustomLizard => "Custom lizard",
         Coat.Bunny => "Cream bunny",
         Coat.CocoaBunny => "Cocoa bunny",
         Coat.GreyBunny => "Grey bunny",

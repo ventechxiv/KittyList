@@ -313,7 +313,7 @@ public sealed class BookWindow : Window
         var lonely = card.LastVisitUtc is { } last && (DateTime.UtcNow - last).TotalDays >= 14;
         var mood = petting || loved > 0 || birthday ? Mood.Happy : lonely ? Mood.Asleep : Mood.Awake;
         var centre = portraitAt + new Vector2(portrait / 2, (portrait / 2) + (4 * Scale));
-        CatPainter.Head(dl, centre, portrait * 0.88f, card.Coat, mood, time, card.Id.GetHashCode() & 0xFF, birthday, hovered ? ImGui.GetMousePos() : null, card.Accessory);
+        CatPainter.Head(dl, centre, portrait * 0.88f, card, mood, time, card.Id.GetHashCode() & 0xFF, birthday, hovered ? ImGui.GetMousePos() : null);
         this.FloatingHearts(dl, centre, portrait, loved);
         if (petting) ImGui.SetTooltip(card.Note.Length > 0 ? card.Note : "Click to pet");
 
@@ -523,7 +523,7 @@ public sealed class BookWindow : Window
         if (ImGui.GetContentRegionAvail().X > field + (180 * Scale))
         {
             var centre = start + new Vector2(ImGui.GetContentRegionAvail().X - (preview * 0.62f), preview * 0.62f);
-            CatPainter.Head(ImGui.GetWindowDrawList(), centre, preview, card.Coat, Mood.Awake, ImGui.GetTime(), partyHat: card.IsBirthday(DateTime.Today), lookAt: ImGui.GetMousePos(), accessory: card.Accessory);
+            CatPainter.Head(ImGui.GetWindowDrawList(), centre, preview, card, Mood.Awake, ImGui.GetTime(), partyHat: card.IsBirthday(DateTime.Today), lookAt: ImGui.GetMousePos());
         }
 
         ImGui.SetNextItemWidth(field);
@@ -535,6 +535,7 @@ public sealed class BookWindow : Window
         this.EnumCombo("Look", card.Coat, Labels.Looks, Labels.Of, v => card.Coat = v);
         ImGui.SetNextItemWidth(field);
         this.DrawAccessoryCombo(card);
+        if (Labels.IsCustom(card.Coat)) this.DrawColourPickers(card);
 
         ImGui.Separator();
         this.DrawFriendHouses(card);
@@ -662,6 +663,37 @@ public sealed class BookWindow : Window
             if (i > 0) ImGui.SameLine();
             if (ImGui.Button($"{houses.Found[i].Label}##house{i}")) houses.Found[i].ApplyTo(card);
         }
+    }
+
+    /// <summary>Click a colour to open the colour wheel, or type RGB or hex numbers there.</summary>
+    private void DrawColourPickers(KittyCard card)
+    {
+        var c = card.Colours;
+        var left = ImGui.GetCursorPosX();
+        var lizard = Labels.IsLizard(card.Coat);
+        c.Fur = Colour(lizard ? "Scales" : "Fur", c.Fur);
+        ImGui.SameLine(left + (150 * Scale));
+        c.Markings = Colour(lizard ? "Spots" : "Markings", c.Markings);
+        ImGui.SameLine(left + (275 * Scale));
+        c.Muzzle = Colour(lizard ? "Chin" : "Muzzle", c.Muzzle);
+        c.Ears = Colour(lizard ? "Horns" : "Ears and nose", c.Ears);
+        ImGui.SameLine(left + (150 * Scale));
+        c.Eyes = Colour("Eyes", c.Eyes);
+
+        if (ImGui.Button("Surprise me!")) c.Surprise(Random.Shared);
+        Tip("Roll a random mix of colours");
+        ImGui.SameLine();
+        var shimmer = c.Shimmer;
+        if (ImGui.Checkbox("Rainbow shimmer", ref shimmer)) c.Shimmer = shimmer;
+        Tip("The main colour slowly drifts through the rainbow");
+    }
+
+    private static uint Colour(string label, uint rgb)
+    {
+        var picked = Theme.Hex(rgb).AsVector3();
+        if (!ImGui.ColorEdit3(label, ref picked, ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.PickerHueWheel)) return rgb;
+        picked = Vector3.Clamp(picked, Vector3.Zero, Vector3.One) * 255;
+        return ((uint)MathF.Round(picked.X) << 16) | ((uint)MathF.Round(picked.Y) << 8) | (uint)MathF.Round(picked.Z);
     }
 
     /// <summary>Unlocked accessories can be picked. Locked ones show the purr level they need.</summary>

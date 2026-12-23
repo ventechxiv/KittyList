@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.0.0 — December 2026
+
+- Make your own **custom kitty**, bunny or lizard! Pick one under **Look**, then click a color to change it. You can use
+  the color wheel, or type RGB or hex numbers.
+- **Surprise me!** rolls a random mix of colors.
+- **Rainbow shimmer** makes the fur slowly drift through the rainbow.
+- Paw codes share custom colors too. Friends need 1.5.0.0 to see them.
+
 ## 1.4.0.0 — December 2026
 
 - Friends can have more than one **den** now! Click the paw next to **Pounce!** to pick their cozy cottage (house),
