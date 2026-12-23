@@ -193,13 +193,13 @@ public sealed class BookWindow : Window
         }
 
         ImGui.Separator();
-        if (ImGui.Selectable(this.Config.ConfirmPounce ? "Turn off asking before a pounce" : "Turn on asking before a pounce"))
+        if (ImGui.Selectable(this.Config.ConfirmPounce ? "Turn off asking before a teleport" : "Turn on asking before a teleport"))
         {
             this.Config.ConfirmPounce = !this.Config.ConfirmPounce;
             this.Config.Save();
         }
 
-        Tip("Shows a quick \"are you sure?\" before teleporting to somebody's house.");
+        Tip("Shows a quick \"are you sure?\" before every trip, even to your own places.");
 
         if (ImGui.Selectable(this.Config.ChatMeows ? "Turn off chat meows" : "Turn on chat meows"))
         {
@@ -369,7 +369,7 @@ public sealed class BookWindow : Window
         using var popup = ImRaii.Popup("menu");
         if (!popup.Success) return;
         if (card.Kind is CardKind.Friend or CardKind.FreeCompany && this.plugin.IsSameDataCenter(card) && ImGui.Selectable("Go through the ward"))
-            this.plugin.GoThroughWard(card);
+            this.plugin.WalkThroughWard(card);
 
         if (ImGui.Selectable("Copy paw code"))
         {
@@ -602,30 +602,23 @@ public sealed class BookWindow : Window
 
     private void DrawConfirm()
     {
-        if (this.plugin.AwaitingConfirm is not { } card) return;
+        if (this.plugin.AwaitingConfirm is not { } trip) return;
         if (!ImGui.IsPopupOpen(ConfirmPopup)) ImGui.OpenPopup(ConfirmPopup);
 
         var centre = ImGui.GetWindowPos() + (ImGui.GetWindowSize() / 2);
         ImGui.SetNextWindowPos(centre, ImGuiCond.Appearing, new Vector2(0.5f));
-        using var popup = ImRaii.PopupModal((this.plugin.IsSameDataCenter(card) ? "Ready to pounce?" : "Long trip!") + ConfirmPopup, ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove);
+        using var popup = ImRaii.PopupModal(trip.Title + ConfirmPopup, ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove);
         if (!popup.Success) return;
 
-        if (this.plugin.IsSameDataCenter(card))
-        {
-            ImGui.Text($"Pounce to {card.Name}?");
-            this.SoftText(Labels.Address(card, this.plugin.WorldName(card.World)));
-        }
-        else
-        {
-            ImGui.Text($"{card.Name} lives on another data center.");
-            this.SoftText($"Going to {this.plugin.WorldName(card.World)} logs you out and back in.");
-        }
+        ImGui.Text(trip.Question);
+        if (trip.Detail.Length > 0) this.SoftText(trip.Detail);
 
         ImGui.Spacing();
         var button = new Vector2(120, 34) * Scale;
         if (this.AccentButton("Let's go!", button))
         {
-            this.plugin.PounceNow(card);
+            this.plugin.AwaitingConfirm = null;
+            trip.Go();
             ImGui.CloseCurrentPopup();
         }
 
