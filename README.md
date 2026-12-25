@@ -27,7 +27,7 @@ A kitty address book for FINAL FANTASY XIV. Every house gets its own cat, and cl
 | `/kitty birthdays` | Today's birthdays |
 | `/kitty changelog` | What's new |
 
-`/kittylist` works too.
+Short on time? `/kl` does everything `/kitty` does, like `/kl home`. `/kittylist` works too.
 
 ## Adding a friend
 

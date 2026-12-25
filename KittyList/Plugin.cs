@@ -30,7 +30,7 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static IChatGui Chat { get; private set; } = null!;
     [PluginService] internal static IPluginLog Log { get; private set; } = null!;
 
-    private static readonly string[] CommandNames = ["/kitty", "/kittylist"];
+    private static readonly string[] CommandNames = ["/kitty", "/kl", "/kittylist"];
 
     // Leaving and coming back within this time is still the same visit.
     private static readonly TimeSpan SameVisit = TimeSpan.FromMinutes(30);
@@ -99,7 +99,7 @@ public sealed class Plugin : IDalamudPlugin
         {
             CommandManager.AddHandler(name, new CommandInfo(this.OnCommand)
             {
-                HelpMessage = "Open KittyList. Add a friend's name to pounce there, or: home, fc, apartment, shared, zoomies, add (your targeted friend), save <name>, stop, calendar, birthdays, changelog.",
+                HelpMessage = "Open KittyList (or type /kl). Add a friend's name to pounce there, or: home, fc, apartment, shared, zoomies, add (your targeted friend), save <name>, stop, calendar, birthdays, changelog.",
                 ShowInHelp = name == CommandNames[0],
             });
         }
@@ -494,13 +494,13 @@ public sealed class Plugin : IDalamudPlugin
             case "": this.book.Toggle(); return;
             case "home": this.GoHome(); return;
             case "fc": this.GoToFreeCompany(); return;
-            case "apartment": this.GoToApartment(); return;
+            case "apartment" or "appartment": this.GoToApartment(); return;
             case "shared": this.GoToShared(); return;
-            case "zoomies": this.Zoomies(); return;
+            case "zoomies" or "zoomie": this.Zoomies(); return;
             case "stop": this.StopTravel(); return;
             case "add": this.AddTarget(); return;
-            case "birthdays": this.ShowBirthdays(); return;
-            case "calendar": this.ToggleCalendar(); return;
+            case "birthdays" or "birthday": this.ShowBirthdays(); return;
+            case "calendar" or "calender" or "calander": this.ToggleCalendar(); return;
             case "changelog": this.whatsNew.ShowAll(); return;
         }
 

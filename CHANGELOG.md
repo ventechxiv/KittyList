@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.1.0 — December 2026
+
+- New shortcut: type **/kl** instead of /kitty. It works with everything, like `/kl home` or `/kl miso`.
+- Commands understand a few common spellings, like `/kl calender`.
+
 ## 1.5.0.0 — December 2026
 
 - Make your own **custom kitty**, bunny or lizard! Pick one under **Look**, then click a color to change it. You can use
