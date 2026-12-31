@@ -39,12 +39,12 @@ English game client. Otherwise, fill in the address yourself.
 
 For someone on your friend list, Pounce uses the friend list's Estate Teleportation, so you arrive right at their house.
 The game charges the usual teleport fee, and your friend has to allow estate teleports. It finds them by the name on the
-card, or by their character name if you used **Add target**, so you can rename those cards freely.
+card, or by **Character** under **Edit**, so you can give any card a nickname.
 
-If it can't teleport to a friend, it tells you why and stays put.
+If it can't find them on your friend list, it asks before going through the ward instead.
 
 Everything else, and any trip to another data center, goes to the ward and walks to the plot. To do that for a friend too,
-right-click their card and pick **Go through the ward**.
+right-click their card and pick **Go through the ward**. Friends with several dens get one option for each.
 
 ### Custom colors
 
@@ -87,8 +87,8 @@ The **Birthdays** button opens a calendar with every kitty on their day. Click o
 
 ## Privacy
 
-Your book stays on your PC. A paw code contains only the name, kind, fur and address of that one card, never your note,
-their birthday or your visit count. Please ask before sharing someone else's address.
+Your book stays on your PC. A paw code contains only the name, character name, kind, look and address of that one
+card, never your note, their birthday, your visit count or their other dens. Please ask before sharing someone else's address.
 
 ## Please note
 

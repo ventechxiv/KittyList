@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.5.2.0 — December 2026
+
+A big tidy-up, so every Pounce lands in the right place.
+
+- **Sniff out their dens** now follows a friend who moved, instead of keeping their old address. If you used it before,
+  please check that friend's address.
+- New **Character** box under Edit, for nicknames and friends who changed their name.
+- Paw codes now include a friend's character name, so Pounce works on cards with a nickname.
+- Right-click a card to go through the ward to any of their dens, not just the favorite.
+- If someone isn't on your friend list, Pounce offers to go through the ward instead.
+- FC mates who share a house can each have their own card.
+- Switching a card between a house and an apartment also changes where Pounce goes.
+- Clearer messages when a trip can't start or an address can't be read.
+
 ## 1.5.1.0 — December 2026
 
 - New shortcut: type **/kl** instead of /kitty. It works with everything, like `/kl home` or `/kl miso`.

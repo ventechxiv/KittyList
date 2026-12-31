@@ -174,7 +174,7 @@ public sealed class BookWindow : Window
         if (ImGui.Selectable("Paste a paw code"))
         {
             if (!AddressText.TryReadCode(ImGui.GetClipboardText(), out var card)) this.Tell("No paw code on your clipboard.");
-            else if (this.Config.Cards.FirstOrDefault(c => c.SameAddress(card)) is { } known) this.Tell($"Already saved as {known.Name}.");
+            else if (this.plugin.LivingAt(card).Find(c => FriendTeleport.SamePerson(c, card)) is { } known) this.Tell($"Already saved as {known.Name}.");
             else this.StartEditing(card);
         }
 
@@ -399,13 +399,21 @@ public sealed class BookWindow : Window
     {
         using var popup = ImRaii.Popup("menu");
         if (!popup.Success) return;
-        if (card.Kind is CardKind.Friend or CardKind.FreeCompany && this.plugin.IsSameDataCenter(card) && ImGui.Selectable("Go through the ward"))
-            this.plugin.WalkThroughWard(card);
+        if (card.Kind is CardKind.Friend or CardKind.FreeCompany && this.plugin.IsSameDataCenter(card))
+        {
+            // One option for every den, with the favourite first.
+            var i = 0;
+            foreach (var place in Dens.Places(card))
+            {
+                if (ImGui.Selectable($"{Labels.WardOption(place)}##ward{i++}")) this.plugin.WalkThroughWard(place);
+                Tip(Labels.Place(place));
+            }
+        }
 
         if (ImGui.Selectable("Copy paw code"))
         {
             ImGui.SetClipboardText(AddressText.ToCode(card));
-            this.Tell("Paw code copied. Friends can paste it under More.");
+            this.Tell("Paw code copied, with their name and address. Paste it under More.");
         }
 
         if (ImGui.Selectable("Copy address"))
@@ -459,7 +467,6 @@ public sealed class BookWindow : Window
     private void SaveHere()
     {
         if (this.plugin.CardForHere() is not { } card) this.Tell("Stand on the house's plot first, then try again.");
-        else if (this.Config.Cards.FirstOrDefault(c => c.SameAddress(card)) is { } known) this.Tell($"Already saved as {known.Name}.");
         else this.StartEditing(card);
     }
 
@@ -530,6 +537,14 @@ public sealed class BookWindow : Window
         var name = card.Name;
         if (ImGui.InputTextWithHint("Name", "Who lives here?", ref name, 40)) card.Name = name;
         ImGui.SetNextItemWidth(field);
+        if (card.Kind is CardKind.Friend or CardKind.FreeCompany)
+        {
+            var character = card.FriendName;
+            if (ImGui.InputTextWithHint("Character", "Full name, if the card has a nickname", ref character, 40)) card.FriendName = character;
+            Tip("Their full character name, the way it looks on your friend list.\nChange it here if they renamed their character.");
+            ImGui.SetNextItemWidth(field);
+        }
+
         this.EnumCombo("Kind", card.Kind, Enum.GetValues<CardKind>(), Labels.Of, v => card.Kind = v);
         ImGui.SetNextItemWidth(field);
         this.EnumCombo("Look", card.Coat, Labels.Looks, Labels.Of, v => card.Coat = v);
@@ -539,6 +554,7 @@ public sealed class BookWindow : Window
 
         ImGui.Separator();
         this.DrawFriendHouses(card);
+        this.DrawNeighbours(card);
         ImGui.SetNextItemWidth(field);
         if (ImGui.InputTextWithHint("Quick fill", "Gilgamesh LB w5 p32", ref this.pasted, 200) && this.pasted.Trim().Length > 0)
             AddressText.ReadInto(card, this.pasted, this.plugin.Worlds);
@@ -555,7 +571,12 @@ public sealed class BookWindow : Window
         card.Ward = NumberField("Ward", card.Ward, 1, 30, field);
 
         var apartment = card.IsApartment;
-        if (ImGui.Checkbox("It's an apartment", ref apartment)) card.IsApartment = apartment;
+        if (ImGui.Checkbox("It's an apartment", ref apartment))
+        {
+            card.IsApartment = apartment;
+            card.MatchKindToAddress();
+        }
+
         if (card.IsApartment)
         {
             card.Apartment = NumberField("Apartment", card.Apartment, 1, 90, field);
@@ -654,7 +675,11 @@ public sealed class BookWindow : Window
     private void DrawFriendHouses(KittyCard card)
     {
         var houses = this.plugin.FriendHouses;
-        if (houses.Status.Length > 0) this.SoftText(houses.Status);
+        if (houses.Status.Length > 0)
+        {
+            using var colour = ImRaii.PushColor(ImGuiCol.Text, this.Theme.Soft);
+            ImGui.TextWrapped(houses.Status);
+        }
 
         // Usually they're all sorted into dens. This is only for when the game didn't say which is which.
         if (houses.Found.Count < 2 || houses.Found.All(h => h.Kind != EstateKind.Unknown)) return;
@@ -663,6 +688,13 @@ public sealed class BookWindow : Window
             if (i > 0) ImGui.SameLine();
             if (ImGui.Button($"{houses.Found[i].Label}##house{i}")) houses.Found[i].ApplyTo(card);
         }
+    }
+
+    /// <summary>Says who else is saved at this address, because FC mates can share a house.</summary>
+    private void DrawNeighbours(KittyCard card)
+    {
+        var others = this.plugin.LivingAt(card).Where(c => c.Id != card.Id).Select(c => c.Name).ToList();
+        if (others.Count > 0) this.SoftText(this.Fit($"Also saved here: {string.Join(", ", others)}", ImGui.GetContentRegionAvail().X));
     }
 
     /// <summary>Click a colour to open the colour wheel, or type RGB or hex numbers there.</summary>

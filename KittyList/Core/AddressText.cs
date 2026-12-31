@@ -69,6 +69,7 @@ public static partial class AddressText
             missing.Add("plot or apartment");
         }
 
+        card.MatchKindToAddress();
         return missing;
     }
 
@@ -92,12 +93,12 @@ public static partial class AddressText
 
     // ---- paw codes ---------------------------------------------------------------------------------
 
-    private sealed record Shared(string N, int K, int C, uint W, int D, int R, bool A, int P, bool S, int E = 0, uint[]? X = null);
+    private sealed record Shared(string N, int K, int C, uint W, int D, int R, bool A, int P, bool S, int E = 0, uint[]? X = null, string? F = null);
 
     /// <summary>Notes, birthdays, visit counts, other dens and the owner of a shared estate are private, so they never go into a code.</summary>
     public static string ToCode(KittyCard c)
     {
-        var shared = new Shared(c.Name, (int)c.Kind, (int)c.Coat, c.World, (int)c.District, c.Ward, c.IsApartment, c.IsApartment ? c.Apartment : c.Plot, c.Subdivision, (int)c.FriendEstate, Labels.IsCustom(c.Coat) ? c.Colours.Pack() : null);
+        var shared = new Shared(c.Name, (int)c.Kind, (int)c.Coat, c.World, (int)c.District, c.Ward, c.IsApartment, c.IsApartment ? c.Apartment : c.Plot, c.Subdivision, (int)c.FriendEstate, Labels.IsCustom(c.Coat) ? c.Colours.Pack() : null, c.Kind is CardKind.Friend or CardKind.FreeCompany && c.FriendName.Length > 0 ? c.FriendName : null);
         return Prefix + Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(shared));
     }
 
@@ -116,6 +117,7 @@ public static partial class AddressText
                 IsApartment = s.A, Subdivision = s.S, Plot = s.A ? 1 : s.P, Apartment = s.A ? s.P : 1,
                 FriendEstate = (EstateKind)s.E,
                 Colours = CustomColours.Unpack(s.X),
+                FriendName = s.F ?? "",
             };
             card.Tidy();
             if (card.Kind == CardKind.Mine) card.Kind = CardKind.Friend; // "my place" is your friend's place once shared

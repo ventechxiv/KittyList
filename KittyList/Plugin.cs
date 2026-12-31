@@ -202,17 +202,26 @@ public sealed class Plugin : IDalamudPlugin
                 return;
             }
 
-            this.Say(!this.FriendHouses.FriendListWorks ? "The friend list can't be used right now, so I can't teleport to friends."
-                : loaded == 0 ? "Your friend list hasn't loaded. Open it once, then pounce again."
-                : $"I can't find {card.Name} on your friend list. The card needs their full character name and home world.");
-            this.Say("To go there on foot instead, right-click their card and pick \"Go through the ward\".");
+            if (this.FriendHouses.FriendListWorks && loaded > 0)
+            {
+                // Probably a house from Lifestream or a paw code. Never walk there without asking.
+                this.Say($"I can't find {card.Name} on your friend list. If they are your friend, check their character name and world under Edit.");
+                this.Ask(new PendingTrip("Go on foot?", $"{card.Name} isn't on your friend list. Go through the ward instead?", Labels.Address(card, this.WorldName(card.World)), () => this.GoThroughWard(card)));
+                return;
+            }
+
+            this.Say(loaded == 0 ? "Your friend list hasn't loaded. Open it once, then pounce again." : "The friend list can't be used right now, so I can't teleport to friends.");
+            this.Say($"To go there on foot instead, right-click their card and pick \"{Labels.WardOption(card)}\".");
         }
     }
 
     /// <summary>Travels to the saved address: teleport to the ward, then walk to the plot.</summary>
     private void GoThroughWard(KittyCard card)
     {
-        if (this.ReadyToTravel() && this.Lifestream.GoTo(card)) this.BeginTrip(card.Name);
+        if (!this.ReadyToTravel()) return;
+        this.headingTo = card.Id;
+        if (this.Lifestream.GoTo(card)) this.BeginTrip(card.Name);
+        else this.CouldNotStart(card.Name);
     }
 
     /// <summary>The right-click option. Asks first if the setting is on.</summary>
@@ -230,15 +239,29 @@ public sealed class Plugin : IDalamudPlugin
         if (card.World != PlayerState.CurrentWorld.RowId)
         {
             // Estate teleports only work on the friend's own world, so go there first.
-            if (this.Lifestream.ChangeWorld(card.World)) this.friendAfterWorldTrip = card;
-            else this.EndTrip();
+            if (this.Lifestream.ChangeWorld(card.World))
+            {
+                this.friendAfterWorldTrip = card;
+                return;
+            }
+
+            this.EndTrip();
+            this.CouldNotStart(this.WorldName(card.World));
             return;
         }
 
         Log.Information("Asking Lifestream for an estate teleport");
-        if (this.Lifestream.Command(command)) this.teleportingToFriend = card;
-        else this.EndTrip();
+        if (this.Lifestream.Command(command))
+        {
+            this.teleportingToFriend = card;
+            return;
+        }
+
+        this.EndTrip();
+        this.CouldNotStart(card.Name);
     }
+
+    private void CouldNotStart(string label) => this.Say($"Lifestream couldn't start the trip to {label}. Please try again in a moment.");
 
     public void GoHome() => this.Shortcut(this.Lifestream.GoHome, "your home");
 
@@ -276,7 +299,9 @@ public sealed class Plugin : IDalamudPlugin
 
         void Go()
         {
-            if (this.ReadyToTravel() && go()) this.BeginTrip(label);
+            if (!this.ReadyToTravel()) return;
+            if (go()) this.BeginTrip(label);
+            else this.CouldNotStart(label);
         }
     }
 
@@ -312,12 +337,17 @@ public sealed class Plugin : IDalamudPlugin
         if (this.friendAfterWorldTrip is { } friend)
         {
             if (PlayerState.IsLoaded && PlayerState.CurrentWorld.RowId == friend.World && !IsLoading()) this.FindFriend(friend);
-            else if (now - this.idleSinceUtc > TimeSpan.FromSeconds(20)) this.EndTrip();
+            else if (now - this.idleSinceUtc > TimeSpan.FromSeconds(20))
+            {
+                this.EndTrip();
+                this.Say($"I didn't make it to {this.WorldName(friend.World)}, so I stopped the trip to {friend.Name}.");
+            }
+
             return;
         }
 
         if (this.teleportingToFriend is { } missed && !this.sawLoadingScreen)
-            this.Say($"I couldn't teleport straight to {missed.Name}'s house. Right-click their card and pick \"Go through the ward\" to try it that way.");
+            this.Say($"I couldn't teleport straight to {missed.Name}'s house. Right-click their card and pick \"{Labels.WardOption(missed)}\" to try it that way.");
         this.EndTrip();
     }
 
@@ -391,6 +421,9 @@ public sealed class Plugin : IDalamudPlugin
 
     private Coat RandomLook(Coat[] looks) => looks[this.random.Next(looks.Length)];
 
+    /// <summary>Everybody in the book who has a den at this address. FC mates can share one.</summary>
+    public List<KittyCard> LivingAt(KittyCard address) => this.Config.Cards.Where(c => Dens.Places(c).Any(p => p.SameAddress(address))).ToList();
+
     /// <summary>Brings in houses from Lifestream's own address book, skipping any already here.</summary>
     public int ImportFromLifestream()
     {
@@ -398,7 +431,7 @@ public sealed class Plugin : IDalamudPlugin
         foreach (var entry in this.Lifestream.AddressBook())
         {
             var card = KittyCard.FromLifestream(entry);
-            if (this.Config.Cards.Any(c => c.SameAddress(card))) continue;
+            if (this.LivingAt(card).Count > 0) continue;
             if (card.Name.Length == 0) card.Name = "Mystery kitty";
             card.Coat = this.RandomCoat();
             this.Config.Cards.Add(card);
@@ -530,17 +563,19 @@ public sealed class Plugin : IDalamudPlugin
             return;
         }
 
-        if (this.Config.Cards.FirstOrDefault(c => c.SameAddress(card)) is { } known)
+        card.Name = name;
+        card.Tidy();
+        var neighbours = this.LivingAt(card);
+        if (neighbours.Find(c => FriendTeleport.SamePerson(c, card)) is { } known)
         {
-            this.Say($"That house is already saved as {known.Name}.");
+            this.Say($"That house is already saved for {known.Name}.");
             return;
         }
 
-        card.Name = name;
-        card.Tidy();
         this.Config.Cards.Add(card);
         this.Config.Save();
         this.Say($"Saved {card.Name}: {Labels.Address(card, this.WorldName(card.World))}.");
+        if (neighbours.Count > 0) this.Say($"{string.Join(" and ", neighbours.Select(c => c.Name))} {(neighbours.Count == 1 ? "is" : "are")} saved there too.");
     }
 
     /// <summary>Exact name wins, then names that start with the text, then names that contain it.</summary>

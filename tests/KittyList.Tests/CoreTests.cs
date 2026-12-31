@@ -166,12 +166,83 @@ public class CoreTests
     }
 
     [Fact]
-    public void AnAddressTheGameDoesNotListIsKeptAsShared()
+    public void SniffingKeepsAFavouriteSharedEstate()
     {
-        var card = new KittyCard { District = District.Shirogane, Ward = 2, Plot = 3 };
-        Dens.Fill(card, [House], keepFavourite: true);
-        Assert.Equal((EstateKind.Shared, District.Shirogane, 3), (card.FriendEstate, card.District, card.Plot));
+        var card = new KittyCard { District = District.Shirogane, Ward = 2, Plot = 3, FriendEstate = EstateKind.Shared, DenOwner = "Miso Tanaka" };
+        Assert.False(Dens.Fill(card, [House], keepFavourite: true));
+        Assert.Equal((EstateKind.Shared, District.Shirogane, 3, "Miso Tanaka"), (card.FriendEstate, card.District, card.Plot, card.DenOwner));
         Assert.Equal(EstateKind.Private, Assert.Single(card.Dens).Kind);
+    }
+
+    [Fact]
+    public void SniffingReplacesABlankAddress()
+    {
+        var card = new KittyCard { Name = "Miso Tanaka" };
+        Assert.True(Dens.Fill(card, [House, FcHouse], keepFavourite: true));
+        Assert.Equal((EstateKind.Private, District.Goblet, 5, 12), (card.FriendEstate, card.District, card.Ward, card.Plot));
+        Assert.Equal(EstateKind.FreeCompany, Assert.Single(card.Dens).Kind);
+    }
+
+    [Theory]
+    [InlineData(EstateKind.Private, 12)]
+    [InlineData(EstateKind.FreeCompany, 29)]
+    [InlineData(EstateKind.Unknown, 12)]
+    public void SniffingFollowsAFriendWhoMoved(EstateKind kind, int newPlot)
+    {
+        var card = new KittyCard { District = District.Mist, Ward = 3, Plot = 7, FriendEstate = kind };
+        Assert.True(Dens.Fill(card, [House, Flat, FcHouse], keepFavourite: true));
+        Assert.Equal(newPlot, card.Plot);
+        Assert.DoesNotContain(Dens.Places(card), p => p.Plot == 7 || p.FriendEstate == EstateKind.Shared);
+        Assert.False(Dens.Fill(card, [House, Flat, FcHouse], keepFavourite: true));
+    }
+
+    [Fact]
+    public void RenamedFriendsAreFoundByEitherName()
+    {
+        var card = new KittyCard { Name = "Miso Tanaka", FriendName = "Miso Oldname", World = 63 };
+        Assert.Equal("f Miso Tanaka", FriendTeleport.CommandFor(card, Friends));
+        card = new KittyCard { Name = "Bestie", FriendName = "Miso Tanaka", World = 63 };
+        Assert.Equal("f Miso Tanaka", FriendTeleport.CommandFor(card, Friends));
+        Assert.True(FriendTeleport.SamePerson(card, new KittyCard { Name = "miso tanaka" }));
+        Assert.False(FriendTeleport.SamePerson(card, new KittyCard { Name = "Kit Tan" }));
+        Assert.False(FriendTeleport.SamePerson(new KittyCard(), new KittyCard()));
+    }
+
+    [Fact]
+    public void PawCodesForNicknamedFriendsStillPounce()
+    {
+        var card = new KittyCard { Name = "Bestie", FriendName = "Miso Tanaka", World = 63 };
+        Assert.True(AddressText.TryReadCode(AddressText.ToCode(card), out var read));
+        Assert.Equal(("Bestie", "f Miso Tanaka"), (read.Name, FriendTeleport.CommandFor(read, Friends)));
+        card.Kind = CardKind.Mine;
+        AddressText.TryReadCode(AddressText.ToCode(card), out read);
+        Assert.Equal("", read.FriendName);
+    }
+
+    [Fact]
+    public void ChangingTheAddressChangesWhereToPounce()
+    {
+        var worlds = new[] { new WorldInfo(63, "Gilgamesh", 1, "Aether") };
+        var card = new KittyCard { Name = "Miso Tanaka", World = 63, FriendEstate = EstateKind.Private };
+        AddressText.ReadInto(card, "Gilgamesh Mist w5 apt 14", worlds);
+        Assert.Equal("fa Miso Tanaka", FriendTeleport.CommandFor(card, Friends));
+        AddressText.ReadInto(card, "Gilgamesh Mist w5 p14", worlds);
+        Assert.Equal("f Miso Tanaka", FriendTeleport.CommandFor(card, Friends));
+
+        // Cards saved by older versions are put right when the book loads.
+        card = new KittyCard { Name = "Miso Tanaka", World = 63, FriendEstate = EstateKind.FreeCompany, IsApartment = true };
+        card.Tidy();
+        Assert.Equal(EstateKind.Apartment, card.FriendEstate);
+    }
+
+    [Fact]
+    public void TheWardOptionNamesTheDenWhenThereAreSeveral()
+    {
+        var card = new KittyCard();
+        Dens.Fill(card, [House], keepFavourite: false);
+        Assert.Equal("Go through the ward", Labels.WardOption(card));
+        Dens.Fill(card, [House, Flat], keepFavourite: false);
+        Assert.Equal(["Go through the ward to their cozy cottage", "Go through the ward to their cardboard box"], Dens.Places(card).Select(Labels.WardOption));
     }
 
     [Fact]
@@ -254,7 +325,6 @@ public class CoreTests
         var json = Encoding.UTF8.GetString(Convert.FromBase64String(code[5..]));
         Assert.DoesNotContain("secret", json);
         Assert.DoesNotContain("777", json);
-        Assert.DoesNotContain("Real Name", json);
         Assert.DoesNotContain("Secret Owner", json);
         Assert.True(AddressText.TryReadCode(code, out var copy));
         Assert.True(copy.SameAddress(card));

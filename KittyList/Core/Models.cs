@@ -83,6 +83,13 @@ public class KittyCard
         return copy;
     }
 
+    /// <summary>Keeps the kind of den in step with the address, so Pounce goes where the card says.</summary>
+    public void MatchKindToAddress()
+    {
+        if (this.IsApartment && this.FriendEstate is EstateKind.Private or EstateKind.FreeCompany or EstateKind.Shared) this.FriendEstate = EstateKind.Apartment;
+        else if (!this.IsApartment && this.FriendEstate == EstateKind.Apartment) this.FriendEstate = EstateKind.Unknown;
+    }
+
     public bool SameAddress(KittyCard o) =>
         this.World == o.World && this.District == o.District && this.Ward == o.Ward && this.IsApartment == o.IsApartment
         && (this.IsApartment ? this.Apartment == o.Apartment && this.Subdivision == o.Subdivision : this.Plot == o.Plot);
@@ -108,6 +115,7 @@ public class KittyCard
         this.Note = Limit(this.Note, 200);
         this.FriendName = Limit(this.FriendName, 40);
         if (!Enum.IsDefined(this.FriendEstate)) this.FriendEstate = EstateKind.Unknown;
+        this.MatchKindToAddress();
         this.DenOwner = this.FriendEstate == EstateKind.Shared ? Limit(this.DenOwner, 40) : "";
         this.FcRoom = Math.Clamp(this.FcRoom, 0, 512);
         this.Dens = (this.Dens ?? []).Where(d => d != null).Take(Core.Dens.Most).ToList();
@@ -251,6 +259,10 @@ public static class Labels
         EstateKind.Shared => "Blanket fort",
         _ => "Cozy cottage",
     };
+
+    /// <summary>The right-click option for walking to a den. It only names the den when there's more than one.</summary>
+    public static string WardOption(KittyCard c) =>
+        c.Dens.Count == 0 ? "Go through the ward" : $"Go through the ward to their {Hideout(Dens.KindOf(c)).ToLowerInvariant()}";
 
     public static string Of(Accessory a) => a switch
     {

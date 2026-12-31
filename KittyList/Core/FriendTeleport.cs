@@ -19,15 +19,22 @@ public static class FriendTeleport
         "fcgc", "gcfc", "mb", "market", "island", "is", "sanctuary", "cosmic", "ardorum", "moon", "tp",
     ];
 
+    /// <summary>The names this friend could have on the friend list: their character name first, then the name on the card.</summary>
+    public static List<string> NamesOf(KittyCard card) =>
+        new[] { card.FriendName, card.Name }.Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+    /// <summary>True when two cards are for the same friend, even if one uses a nickname.</summary>
+    public static bool SamePerson(KittyCard a, KittyCard b) => NamesOf(a).Intersect(NamesOf(b), StringComparer.OrdinalIgnoreCase).Any();
+
     /// <summary>Null when this card isn't for somebody on the friend list, or Lifestream could mix them up with somebody else.</summary>
     /// <param name="friends">The friend list, in the game's order.</param>
     public static string? CommandFor(KittyCard card, IReadOnlyList<FriendEntry> friends)
     {
         if (card.Kind is not (CardKind.Friend or CardKind.FreeCompany)) return null;
         // A shared estate isn't on the friend's own list, but it is on the owner's.
-        var shared = card.FriendEstate == EstateKind.Shared;
-        var name = shared ? card.DenOwner : card.FriendName.Length > 0 ? card.FriendName : card.Name;
-        if (friends.FirstOrDefault(f => f.HomeWorld == card.World && f.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) is not { } friend) return null;
+        var names = card.FriendEstate == EstateKind.Shared ? [card.DenOwner] : NamesOf(card);
+        var friend = names.Select(n => friends.FirstOrDefault(f => f.HomeWorld == card.World && f.Name.Equals(n, StringComparison.OrdinalIgnoreCase))).FirstOrDefault(f => f != null);
+        if (friend == null) return null;
 
         // Lifestream accepts part of a name, so leaving off the last letter avoids its own command words.
         var search = LifestreamWords.Contains(friend.Name.Split(' ')[^1], StringComparer.OrdinalIgnoreCase) ? friend.Name[..^1] : friend.Name;

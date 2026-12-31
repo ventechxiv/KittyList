@@ -61,24 +61,27 @@ public static class Dens
         : EstateKind.Private;
 
     /// <summary>Fills in the places the game listed for a friend, and keeps any shared estates added by hand.</summary>
-    /// <param name="keepFavourite">True for a card that already had an address, so the favourite doesn't change.</param>
-    public static void Fill(KittyCard c, IReadOnlyList<Estate> found, bool keepFavourite)
+    /// <param name="keepFavourite">True for a card that already had an address. The favourite stays the same if they still live there.</param>
+    /// <returns>True if the card's address changed.</returns>
+    public static bool Fill(KittyCard c, IReadOnlyList<Estate> found, bool keepFavourite)
     {
-        if (found.Count == 0) return;
+        if (found.Count == 0) return false;
+        var before = c.Clone();
         var shared = c.Dens.Where(d => d.Kind == EstateKind.Shared).ToList();
-        var favourite = keepFavourite ? found.FirstOrDefault(e => Matches(e, c)) : found[0];
-        if (favourite != null)
+        var favourite = found[0];
+        if (keepFavourite)
         {
-            favourite.ApplyTo(c);
-        }
-        else
-        {
-            // The game doesn't list shared estates, so an address it didn't mention is probably one of those.
-            c.Kind = CardKind.Friend;
-            c.FriendEstate = EstateKind.Shared;
+            // An address the game doesn't list is an old one, so use their new place of the same kind.
+            // Shared estates are never listed, so those stay as they are.
+            var kind = KindOf(c);
+            favourite = found.FirstOrDefault(e => Matches(e, c))
+                ?? (kind == EstateKind.Shared ? null : found.FirstOrDefault(e => e.Kind == kind) ?? found[0]);
         }
 
+        favourite?.ApplyTo(c);
+        c.Kind = CardKind.Friend;
         c.Dens = found.Where(e => e != favourite && e.Kind != EstateKind.Unknown).Select(ToDen).Concat(shared).ToList();
+        return !c.SameAddress(before);
     }
 
     private static bool Matches(Estate e, KittyCard c)

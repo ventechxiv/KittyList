@@ -90,11 +90,11 @@ public sealed unsafe class FriendHouses(IGameGui gui, IPluginLog log)
     /// <summary>Looks up the places of a friend who's already in the book.</summary>
     public void LookAgain(KittyCard friendCard)
     {
-        var name = friendCard.FriendName.Length > 0 ? friendCard.FriendName : friendCard.Name;
         ulong id = 0;
         var list = InfoProxyFriendList.Instance();
-        if (list != null)
+        foreach (var name in FriendTeleport.NamesOf(friendCard))
         {
+            if (list == null || id != 0) break;
             foreach (ref readonly var f in list->CharDataSpan)
                 if (f.HomeWorld == friendCard.World && f.NameString.Equals(name, StringComparison.OrdinalIgnoreCase)) id = f.ContentId;
         }
@@ -107,12 +107,19 @@ public sealed unsafe class FriendHouses(IGameGui gui, IPluginLog log)
 
         this.Reset();
         this.LoadFriendList();
-        this.Status = $"I can't see {name} on your friend list yet. Try again in a moment.";
+        this.Status = "I can't see them on your friend list yet. Check their character name and world, or try again in a moment.";
     }
 
     /// <summary>Forgets the current search, for example when the editor closes.</summary>
     public void Reset()
     {
+        if (this.Searching)
+        {
+            // We opened the game's window for this search, so tidy it away.
+            var window = (AtkUnitBase*)gui.GetAddonByName(WindowName).Address;
+            if (window != null && window->IsVisible) window->Close(true);
+        }
+
         this.card = null;
         this.Searching = false;
         this.Status = "";
@@ -139,9 +146,10 @@ public sealed unsafe class FriendHouses(IGameGui gui, IPluginLog log)
             if (seen.Count > 0 && now - this.sameSinceUtc >= SettleTime)
             {
                 this.Found = seen;
-                Dens.Fill(this.card, seen, this.keepFavourite);
+                var changed = Dens.Fill(this.card, seen, this.keepFavourite);
                 this.Searching = false;
                 this.Status = seen.Count == 1 ? "Found their den!" : $"Found {seen.Count} dens!";
+                if (changed && this.keepFavourite) this.Status += $" The card now says {Labels.Place(this.card)}.";
                 window->Close(true);
             }
             else if (now - this.startedUtc > GiveUpAfter)
@@ -159,7 +167,9 @@ public sealed unsafe class FriendHouses(IGameGui gui, IPluginLog log)
     private void Fail()
     {
         this.Searching = false;
-        this.Status = "No house found, so please fill it in below. (It works best on their home world.)";
+        this.Status = gui.GetAddonByName(WindowName).IsVisible
+            ? "I couldn't read the address in the game's window, so I left it open. Copy it in below, then close that window."
+            : "No house found, so please fill it in below. (It works best on their home world.)";
     }
 
     private static List<Estate> ReadWindow(AtkUnitBase* window)
