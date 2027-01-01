@@ -30,6 +30,7 @@ public sealed class BookWindow : Window
     private KittyCard? editing;
     private string pasted = "";
     private string worldSearch = "";
+    private bool unfold;
 
     private ImRaii.ColorDisposable? colours;
     private ImRaii.StyleDisposable? shapes;
@@ -48,8 +49,20 @@ public sealed class BookWindow : Window
 
     private static float Scale => ImGuiHelpers.GlobalScale;
 
+    /// <summary>Opens the book, and unfolds it if it's collapsed to its title bar.</summary>
+    public void Show()
+    {
+        this.IsOpen = true;
+        this.unfold = true;
+    }
+
+    /// <summary>Closing the book means no, so the question doesn't come back later.</summary>
+    public override void OnClose() => this.plugin.AwaitingConfirm = null;
+
     public override void PreDraw()
     {
+        if (this.unfold) ImGui.SetNextWindowCollapsed(false);
+        this.unfold = false;
         this.colours = this.Theme.PushColors();
         this.shapes = Theme.PushShapes(Scale);
     }
@@ -226,7 +239,7 @@ public sealed class BookWindow : Window
     private void DrawBook()
     {
         ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X - (138 * Scale));
-        ImGui.InputTextWithHint("##search", "Sniff out a name, world or note", ref this.search, 60);
+        TextBox("##search", "Sniff out a name, world or note", ref this.search, KittyCard.NameLetters);
         ImGui.SameLine();
         ImGui.SetNextItemWidth(-1);
         using (var combo = ImRaii.Combo("##kind", this.filter is { } f ? Labels.Of(f) : "Everyone"))
@@ -310,7 +323,7 @@ public sealed class BookWindow : Window
 
         var petting = ImGui.IsItemHovered();
         var loved = this.lovedUntil.GetValueOrDefault(card.Id) - time;
-        var lonely = card.LastVisitUtc is { } last && (DateTime.UtcNow - last).TotalDays >= 14;
+        var lonely = Labels.DaysSinceVisit(card, DateTime.UtcNow) >= 14;
         var mood = petting || loved > 0 || birthday ? Mood.Happy : lonely ? Mood.Asleep : Mood.Awake;
         var centre = portraitAt + new Vector2(portrait / 2, (portrait / 2) + (4 * Scale));
         CatPainter.Head(dl, centre, portrait * 0.88f, card, mood, time, card.Id.GetHashCode() & 0xFF, birthday, hovered ? ImGui.GetMousePos() : null);
@@ -427,7 +440,7 @@ public sealed class BookWindow : Window
     {
         if (this.filter is { } kind && c.Kind != kind) return false;
         var s = this.search.Trim();
-        return s.Length == 0 || new[] { c.Name, c.Note, this.plugin.WorldName(c.World), Labels.Of(c.District) }.Any(t => t.Contains(s, StringComparison.OrdinalIgnoreCase));
+        return s.Length == 0 || new[] { c.Name, c.FriendName, c.Note, this.plugin.WorldName(c.World), Labels.Of(c.District) }.Any(t => t.Contains(s, StringComparison.OrdinalIgnoreCase));
     }
 
     // ---- adding and editing ------------------------------------------------------------------------
@@ -443,7 +456,7 @@ public sealed class BookWindow : Window
     /// <summary>Opens the book on a card for the targeted friend, unless another card is still being edited.</summary>
     public bool TryStartCard(KittyCard card)
     {
-        this.IsOpen = true;
+        this.Show();
         if (this.editing != null) return false;
         this.StartEditing(card);
         this.plugin.FindHouseOfTarget(card);
@@ -453,7 +466,7 @@ public sealed class BookWindow : Window
     /// <summary>Opens the book with only this kitty showing. Leaves the editor alone if it's open.</summary>
     public void Find(KittyCard card)
     {
-        this.IsOpen = true;
+        this.Show();
         this.filter = null;
         this.search = card.Name;
     }
@@ -479,7 +492,7 @@ public sealed class BookWindow : Window
         }
 
         var button = new Vector2(100, 34) * Scale;
-        using (ImRaii.Disabled(this.plugin.FriendHouses.Searching || string.IsNullOrWhiteSpace(card.Name) || this.plugin.Worlds.All(w => w.Id != card.World)))
+        using (ImRaii.Disabled(this.plugin.FriendHouses.Searching || string.IsNullOrWhiteSpace(card.Name) || card.HasTooLongText() || this.plugin.Worlds.All(w => w.Id != card.World)))
         {
             if (this.AccentButton(isNew ? "Adopt!" : "Save", button))
             {
@@ -535,13 +548,15 @@ public sealed class BookWindow : Window
 
         ImGui.SetNextItemWidth(field);
         var name = card.Name;
-        if (ImGui.InputTextWithHint("Name", "Who lives here?", ref name, 40)) card.Name = name;
+        if (TextBox("Name", "Who lives here?", ref name, KittyCard.NameLetters)) card.Name = name;
+        this.WarnIfTooLong(name, KittyCard.NameLetters);
         ImGui.SetNextItemWidth(field);
         if (card.Kind is CardKind.Friend or CardKind.FreeCompany)
         {
             var character = card.FriendName;
-            if (ImGui.InputTextWithHint("Character", "Full name, if the card has a nickname", ref character, 40)) card.FriendName = character;
+            if (TextBox("Character", "Full name, if the card has a nickname", ref character, KittyCard.NameLetters)) card.FriendName = character;
             Tip("Their full character name, the way it looks on your friend list.\nChange it here if they renamed their character.");
+            this.WarnIfTooLong(character, KittyCard.NameLetters);
             ImGui.SetNextItemWidth(field);
         }
 
@@ -556,7 +571,7 @@ public sealed class BookWindow : Window
         this.DrawFriendHouses(card);
         this.DrawNeighbours(card);
         ImGui.SetNextItemWidth(field);
-        if (ImGui.InputTextWithHint("Quick fill", "Gilgamesh LB w5 p32", ref this.pasted, 200) && this.pasted.Trim().Length > 0)
+        if (TextBox("Quick fill", "Gilgamesh LB w5 p32", ref this.pasted, 200) && this.pasted.Trim().Length > 0)
             AddressText.ReadInto(card, this.pasted, this.plugin.Worlds);
         if (this.pasted.Trim().Length > 0)
         {
@@ -601,7 +616,8 @@ public sealed class BookWindow : Window
         if (card.BirthMonth > 0) card.BirthDay = NumberField("Day", card.BirthDay, 1, DateTime.DaysInMonth(2024, card.BirthMonth), field);
         ImGui.SetNextItemWidth(field);
         var note = card.Note;
-        if (ImGui.InputTextWithHint("Note", "Garden, gift ideas, secret room...", ref note, 200)) card.Note = note;
+        if (TextBox("Note", "Garden, gift ideas, secret room...", ref note, KittyCard.NoteLetters)) card.Note = note;
+        this.WarnIfTooLong(note, KittyCard.NoteLetters);
     }
 
     /// <summary>What sort of den the address is, and their other places.</summary>
@@ -613,7 +629,8 @@ public sealed class BookWindow : Window
             card.FriendEstate = v;
             if (v != EstateKind.Unknown) card.IsApartment = v == EstateKind.Apartment;
         });
-        Tip("What sort of place this address is");
+        var guessing = card.FriendEstate == EstateKind.Unknown && !card.IsApartment && card.Kind == CardKind.Friend;
+        Tip("What sort of place this address is" + (guessing ? ".\nWhile it's \"Not sure\", Pounce tries their own house first, then an apartment, then the FC house." : ""));
         if (card.FriendEstate == EstateKind.Shared) card.DenOwner = OwnerField(card.DenOwner, field);
         if (card.FriendEstate == EstateKind.FreeCompany || card.Dens.Any(d => d.Kind == EstateKind.FreeCompany))
         {
@@ -663,11 +680,29 @@ public sealed class BookWindow : Window
         if (favourite != null) Dens.MakeFavourite(card, favourite);
     }
 
-    private static string OwnerField(string owner, float width)
+    /// <summary>
+    /// Text boxes count bytes, and a Japanese letter takes three. Keep this the same every frame and big enough for any
+    /// saved text, otherwise ImGui cuts it. Undo is off because ImGui's undo can crash the game. Escape still puts
+    /// the old text back.
+    /// </summary>
+    private static bool TextBox(string label, string hint, ref string text, int letters) =>
+        ImGui.InputTextWithHint(label, hint, ref text, (letters * 3) + 1, ImGuiInputTextFlags.NoUndoRedo);
+
+    /// <summary>Plain letters fit past the limit, so say so here. Save waits until it's short enough.</summary>
+    private void WarnIfTooLong(string text, int letters)
+    {
+        var length = text.Trim().Length;
+        if (length <= letters) return;
+        using var colour = ImRaii.PushColor(ImGuiCol.Text, this.Theme.Soft);
+        ImGui.TextUnformatted($"Too long to save: {length} of {letters} letters.");
+    }
+
+    private string OwnerField(string owner, float width)
     {
         ImGui.SetNextItemWidth(width);
-        ImGui.InputTextWithHint("Owner", "Full name, if they're your friend too", ref owner, 40);
+        TextBox("Owner", "Full name, if they're your friend too", ref owner, KittyCard.NameLetters);
         Tip("If the owner is on your friend list, Pounce teleports right to the house.\nOtherwise it goes through the ward.");
+        this.WarnIfTooLong(owner, KittyCard.NameLetters);
         return owner;
     }
 
@@ -753,7 +788,7 @@ public sealed class BookWindow : Window
         }
 
         ImGui.SetNextItemWidth(-1);
-        ImGui.InputTextWithHint("##world", "Type to search", ref this.worldSearch, 30);
+        TextBox("##world", "Type to search", ref this.worldSearch, 30);
         var dc = "";
         foreach (var world in this.plugin.Worlds)
         {

@@ -108,22 +108,37 @@ public class KittyCard
         DateTime InYear(int year) => new(year, this.BirthMonth, Math.Min(this.BirthDay, DateTime.DaysInMonth(year, this.BirthMonth)));
     }
 
+    public const int NameLetters = 40;
+    public const int NoteLetters = 200;
+
+    /// <summary>True when <see cref="Tidy"/> would cut text in a box the editor is showing.</summary>
+    public bool HasTooLongText()
+    {
+        if (TooLong(this.Name, NameLetters) || TooLong(this.Note, NoteLetters)) return true;
+        if (this.Kind is not (CardKind.Friend or CardKind.FreeCompany)) return false;
+        return TooLong(this.FriendName, NameLetters)
+            || (this.FriendEstate == EstateKind.Shared && TooLong(this.DenOwner, NameLetters))
+            || this.Dens.Any(d => d.Kind == EstateKind.Shared && TooLong(d.Owner, NameLetters));
+    }
+
+    private static bool TooLong(string text, int letters) => text.Trim().Length > letters;
+
     /// <summary>Forces every number into the range the game allows.</summary>
     public void Tidy()
     {
-        this.Name = Limit(this.Name, 40);
-        this.Note = Limit(this.Note, 200);
-        this.FriendName = Limit(this.FriendName, 40);
+        this.Name = Limit(this.Name, NameLetters);
+        this.Note = Limit(this.Note, NoteLetters);
+        this.FriendName = Limit(this.FriendName, NameLetters);
         if (!Enum.IsDefined(this.FriendEstate)) this.FriendEstate = EstateKind.Unknown;
         this.MatchKindToAddress();
-        this.DenOwner = this.FriendEstate == EstateKind.Shared ? Limit(this.DenOwner, 40) : "";
+        this.DenOwner = this.FriendEstate == EstateKind.Shared ? Limit(this.DenOwner, NameLetters) : "";
         this.FcRoom = Math.Clamp(this.FcRoom, 0, 512);
         this.Dens = (this.Dens ?? []).Where(d => d != null).Take(Core.Dens.Most).ToList();
         foreach (var den in this.Dens)
         {
             if (!Enum.IsDefined(den.Kind)) den.Kind = EstateKind.Unknown;
             if (!Enum.IsDefined(den.District)) den.District = District.Mist;
-            den.Owner = den.Kind == EstateKind.Shared ? Limit(den.Owner, 40) : "";
+            den.Owner = den.Kind == EstateKind.Shared ? Limit(den.Owner, NameLetters) : "";
             den.Ward = Math.Clamp(den.Ward, 1, 30);
             den.Plot = Math.Clamp(den.Plot, 1, 60);
             den.Apartment = Math.Clamp(den.Apartment, 1, 90);
@@ -301,10 +316,13 @@ public static class Labels
 
     private static (int Visits, string Name, Accessory Unlocks) LevelFor(Accessory a) => Array.Find(PurrLevels, l => l.Unlocks == a);
 
+    /// <summary>Counts calendar days, so last night is yesterday even if it was only 10 hours ago.</summary>
+    public static int? DaysSinceVisit(KittyCard c, DateTime nowUtc) =>
+        c.LastVisitUtc is { } last ? Math.Max(0, (nowUtc.ToLocalTime().Date - last.ToLocalTime().Date).Days) : null;
+
     public static string LastSeen(KittyCard c, DateTime nowUtc)
     {
-        if (c.LastVisitUtc is not { } last) return "Not visited yet";
-        var days = (int)Math.Max(0, (nowUtc - last).TotalDays);
+        if (DaysSinceVisit(c, nowUtc) is not { } days) return "Not visited yet";
         return days switch { 0 => "Visited today", 1 => "Visited yesterday", < 14 => $"Visited {days} days ago", _ => $"Misses you! ({days} days)" };
     }
 }

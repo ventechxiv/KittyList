@@ -16,7 +16,7 @@ public sealed class BirthdayWindow : Window
     private static readonly uint[] ConfettiColours = [0xFF8FA3, 0xFFD25E, 0x8EC5FF, 0xC9A7F5, 0x9BD69A];
 
     private readonly Plugin plugin;
-    private List<KittyCard> kitties = [];
+    private List<Guid> kitties = [];
     private ImRaii.ColorDisposable? colours;
     private ImRaii.StyleDisposable? shapes;
 
@@ -29,7 +29,7 @@ public sealed class BirthdayWindow : Window
 
     public void Celebrate(IEnumerable<KittyCard> birthdays)
     {
-        this.kitties = birthdays.ToList();
+        this.kitties = birthdays.Select(c => c.Id).ToList();
         this.IsOpen = this.kitties.Count > 0;
     }
 
@@ -53,7 +53,8 @@ public sealed class BirthdayWindow : Window
         var time = ImGui.GetTime();
         Confetti(ImGui.GetWindowDrawList(), ImGui.GetWindowPos(), ImGui.GetWindowSize(), time, scale);
 
-        foreach (var kitty in this.kitties)
+        // Look them up each time, in case a card was changed or removed while the party is on.
+        foreach (var kitty in this.plugin.Config.Cards.Where(c => this.kitties.Contains(c.Id)).ToList())
         {
             using var id = ImRaii.PushId(kitty.Id.ToString());
             var size = 120 * scale;

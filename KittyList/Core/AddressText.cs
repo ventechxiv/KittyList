@@ -53,16 +53,17 @@ public static partial class AddressText
         if (ward is >= 1 and <= 30) card.Ward = ward.Value;
         else missing.Add("ward");
 
-        if (apartment is >= 1 and <= 90)
-        {
-            card.IsApartment = true;
-            card.Apartment = apartment.Value;
-            card.Subdivision = Regex.IsMatch(text, @"(?<![a-z])sub", RegexOptions.IgnoreCase);
-        }
-        else if (plot is >= 1 and <= 60)
+        // Plot first, because "plot 32 room 12" is a room in an FC house.
+        if (plot is >= 1 and <= 60)
         {
             card.IsApartment = false;
             card.Plot = plot.Value;
+        }
+        else if (apartment is >= 1 and <= 90)
+        {
+            card.IsApartment = true;
+            card.Apartment = apartment.Value;
+            card.Subdivision = Regex.IsMatch(text, @"(?<![a-z])(?:sub|wing\s*2(?!\d))", RegexOptions.IgnoreCase);
         }
         else
         {
@@ -79,7 +80,7 @@ public static partial class AddressText
         [
             (@"\bmist\b", District.Mist),
             (@"\blavender|\blav(?:\b|\s*beds)|\blb\b", District.LavenderBeds),
-            (@"\bgob", District.Goblet),
+            (@"\bgob(?!lin)", District.Goblet), // Goblin is a world
             (@"\bshiro", District.Shirogane),
             (@"\bempy|\bemp\b", District.Empyreum),
         ];
@@ -102,10 +103,10 @@ public static partial class AddressText
         return Prefix + Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(shared));
     }
 
-    public static bool TryReadCode(string text, out KittyCard card)
+    public static bool TryReadCode(string? text, out KittyCard card)
     {
         card = new KittyCard();
-        text = text.Trim();
+        text = (text ?? "").Trim();
         if (!text.StartsWith(Prefix, StringComparison.Ordinal) || text.Length > MaxCodeLength) return false;
         try
         {

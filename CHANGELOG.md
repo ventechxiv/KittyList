@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.5.3.0 — January 2027
+
+- **My home**, **FC house**, **Apartment** and **Shared** now ask first if going there means leaving the data center
+  you're visiting.
+- Quick fill no longer mixes up the world Goblin with The Goblet. It also understands "plot 32 room 12" and "wing 2".
+- Pouncing to somebody whose house you're already at doesn't teleport you there again. Zoomies skips them too.
+- "Are you sure?" shows up even if the book is folded up, and closing the book counts as no.
+- Search and `/kl` also find friends by their character name.
+- The birthday pop-up uses a friend's new address if you change it while the party is on.
+- Going through the ward to a friend on another world stops if you can't reach that world, instead of walking to the
+  same plot on this one.
+- A long stay at a friend's house counts as one visit, and being in an FC room no longer stamps the apartment with the
+  same number.
+- "Visited today" and "Visited yesterday" go by the date.
+- Long names with accents or Japanese letters are no longer cut short while you edit them, and can't crash the game.
+  Text boxes don't have undo (Ctrl+Z) anymore, because that was the cause. Escape still puts the old text back.
+
 ## 1.5.2.0 — December 2026
 
 A big tidy-up, so every Pounce lands in the right place.

@@ -342,6 +342,65 @@ public class CoreTests
         Assert.Equal((63u, District.LavenderBeds, ward, apartment, number), (card.World, card.District, card.Ward, card.IsApartment, apartment ? card.Apartment : card.Plot));
     }
 
+    [Theory]
+    [InlineData("Goblin Shirogane w5 p32", District.Shirogane)]
+    [InlineData("Goblin Empyreum w5 p32", District.Empyreum)]
+    [InlineData("Goblin Goblet w5 p32", District.Goblet)]
+    [InlineData("Goblin gob w5 p32", District.Goblet)]
+    public void TheWorldGoblinIsNotTheGoblet(string text, District district)
+    {
+        var card = new KittyCard();
+        Assert.Empty(AddressText.ReadInto(card, text, [new WorldInfo(81, "Goblin", 8, "Crystal")]));
+        Assert.Equal((81u, district), (card.World, card.District));
+        Assert.Contains("district", AddressText.ReadInto(card, "Goblin w5 p32", [new WorldInfo(81, "Goblin", 8, "Crystal")]));
+    }
+
+    [Theory]
+    [InlineData("Gilgamesh Mist ward 5 wing 2 room 12", true)]
+    [InlineData("Gilgamesh Mist ward 5 wing 1 room 12", false)]
+    public void WingTwoIsTheSubdivision(string text, bool subdivision)
+    {
+        var card = new KittyCard();
+        Assert.Empty(AddressText.ReadInto(card, text, [new WorldInfo(63, "Gilgamesh", 4, "Aether")]));
+        Assert.Equal((true, 12, subdivision), (card.IsApartment, card.Apartment, card.Subdivision));
+    }
+
+    [Fact]
+    public void ARoomInAnFcHouseIsNotAnApartment()
+    {
+        var card = new KittyCard();
+        AddressText.ReadInto(card, "Gilgamesh Mist w5 p32 room 12", [new WorldInfo(63, "Gilgamesh", 4, "Aether")]);
+        Assert.Equal((false, 32), (card.IsApartment, card.Plot));
+    }
+
+    [Fact]
+    public void NoticesTextThatSavingWouldCut()
+    {
+        var card = new KittyCard { Name = new string('a', 40), Note = new string('猫', 200), DenOwner = new string('a', 41) };
+        Assert.False(card.HasTooLongText()); // the owner only counts for shared estates
+        card.FriendEstate = EstateKind.Shared;
+        Assert.True(card.HasTooLongText());
+        card.Kind = CardKind.Venue; // the editor hides owners here, so they mustn't block Save
+        Assert.False(card.HasTooLongText());
+        card.Kind = CardKind.Friend;
+        card.Tidy();
+        Assert.False(card.HasTooLongText());
+        card.Name += "b";
+        Assert.True(card.HasTooLongText());
+    }
+
+    [Theory]
+    [InlineData(1, 23, 0, 30, "Visited yesterday")] // an hour and a half ago, but last night
+    [InlineData(2, 1, 0, 30, "Visited today")]
+    [InlineData(2, 0, 23, 30, "Visited today")]
+    public void LastSeenCountsCalendarDays(int day, int hour, int nowHour, int nowMinute, string expected)
+    {
+        var now = new DateTime(2026, 6, 2, nowHour, nowMinute, 0, DateTimeKind.Local).ToUniversalTime();
+        var card = new KittyCard { LastVisitUtc = new DateTime(2026, 6, day, hour, 0, 0, DateTimeKind.Local).ToUniversalTime() };
+        Assert.Equal(expected, Labels.LastSeen(card, now));
+        Assert.Equal("Not visited yet", Labels.LastSeen(new KittyCard(), now));
+    }
+
     [Fact]
     public void ChangelogShowsOnlyWhatIsNew()
     {
