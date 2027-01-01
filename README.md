@@ -19,7 +19,7 @@ A kitty address book for FINAL FANTASY XIV. Every house gets its own cat, and cl
 | `/kitty` | Open or close the book |
 | `/kitty miso` | Pounce to a friend (part of the name is enough) |
 | `/kitty home`, `fc`, `apartment`, `shared` | Your own places |
-| `/kitty zoomies` | A random friend's house on this data center |
+| `/kitty zoomies` | A random friend's house you can reach without logging out |
 | `/kitty add` | Add the friend you're targeting, with their address if the game shares it |
 | `/kitty save Miso` | Save the plot you're standing on |
 | `/kitty stop` | Cancel the trip |
@@ -43,7 +43,7 @@ card, or by **Character** under **Edit**, so you can give any card a nickname.
 
 If it can't find them on your friend list, it asks before going through the ward instead.
 
-Everything else, and any trip to another data center, goes to the ward and walks to the plot. To do that for a friend too,
+Everything else, and any trip that logs you out, goes to the ward and walks to the plot. To do that for a friend too,
 right-click their card and pick **Go through the ward**. Friends with several dens get one option for each.
 
 ### Custom colors
@@ -61,8 +61,7 @@ The game doesn't list houses a friend is a tenant of, so add those with **+ Shar
 they're on your friend list too, Pounce teleports right there. Otherwise it goes through the ward. It can't take you
 inside to an FC room, but you can note the number.
 
-Want a chance to change your mind first? Pick **Turn on asking before a teleport** under **More**. Trips to another data
-center always ask.
+Want a chance to change your mind first? Pick **Turn on asking before a teleport** under **More**. Trips that log you out always ask.
 
 ## Accessories
 

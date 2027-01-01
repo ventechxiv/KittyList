@@ -3,10 +3,10 @@
     "Author": "ventechxiv",
     "Name": "KittyList",
     "InternalName": "KittyList",
-    "AssemblyVersion": "1.5.3.0",
+    "AssemblyVersion": "1.5.3.1",
     "Punchline": "A kitty address book. Pounce to your friends' houses!",
     "Description": "Every friend, FC house and venue gets their own little cat. Click Pounce to travel there, collect paw stamps for visiting, and pet everyone on the way out.\n\nTravel is handled by the Lifestream plugin, which must be installed.\n\nCommands:\n/kitty - open or close the book\n/kitty <name> - pounce to a friend\n/kitty add - add the friend you're targeting\n/kitty stop - cancel the trip\n/kitty calendar - birthday calendar\n/kitty changelog - what's new",
-    "Changelog": "1.5.3.0: Fixes a rare crash while typing long names, asks before your own places take you off a data center, and never walks to the right plot on the wrong world.",
+    "Changelog": "1.5.3.1: The X closes windows again instead of folding them, the World list shows the right data center names, and Pounce tells you when your character can't visit a friend's world.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/ventechxiv/KittyList",
     "Tags": [
@@ -20,9 +20,9 @@
     "LoadPriority": 0,
     "IsTestingExclusive": false,
     "AcceptsFeedback": true,
-    "LastUpdate": 1798787844,
-    "DownloadLinkInstall": "https://github.com/ventechxiv/KittyList/releases/download/v1.5.3.0/latest.zip",
-    "DownloadLinkUpdate": "https://github.com/ventechxiv/KittyList/releases/download/v1.5.3.0/latest.zip",
-    "DownloadLinkTesting": "https://github.com/ventechxiv/KittyList/releases/download/v1.5.3.0/latest.zip"
+    "LastUpdate": 1798836976,
+    "DownloadLinkInstall": "https://github.com/ventechxiv/KittyList/releases/download/v1.5.3.1/latest.zip",
+    "DownloadLinkUpdate": "https://github.com/ventechxiv/KittyList/releases/download/v1.5.3.1/latest.zip",
+    "DownloadLinkTesting": "https://github.com/ventechxiv/KittyList/releases/download/v1.5.3.1/latest.zip"
   }
 ]

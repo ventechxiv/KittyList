@@ -7,6 +7,8 @@ using System.Text.RegularExpressions;
 
 namespace KittyList.Core;
 
+/// <param name="DataCenterId">Worlds with the same number can be visited without logging out.</param>
+/// <param name="DataCenter">The name players use, which can differ within the same number.</param>
 public sealed record WorldInfo(uint Id, string Name, uint DataCenterId, string DataCenter);
 
 /// <summary>Reads addresses people type ("Gilgamesh LB w5 p32") and paw codes shared between users.</summary>

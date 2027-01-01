@@ -17,6 +17,7 @@ public sealed class CalendarWindow : Window
     private readonly Configuration config;
     private readonly Action<KittyCard> showCard;
     private DateTime month = FirstOfMonth(DateTime.Today);
+    private bool unfold;
     private ImRaii.ColorDisposable? colours;
     private ImRaii.StyleDisposable? shapes;
 
@@ -32,10 +33,16 @@ public sealed class CalendarWindow : Window
 
     private Theme Theme => Theme.Of(this.config.Theme);
 
-    public override void OnOpen() => this.month = FirstOfMonth(DateTime.Today);
+    public override void OnOpen()
+    {
+        this.month = FirstOfMonth(DateTime.Today);
+        this.unfold = true;
+    }
 
     public override void PreDraw()
     {
+        if (this.unfold) ImGui.SetNextWindowCollapsed(false);
+        this.unfold = false;
         this.colours = this.Theme.PushColors();
         this.shapes = Theme.PushShapes(ImGuiHelpers.GlobalScale);
     }
@@ -48,6 +55,7 @@ public sealed class CalendarWindow : Window
 
     public override void Draw()
     {
+        using var padding = Theme.PushPadding(ImGuiHelpers.GlobalScale);
         var scale = ImGuiHelpers.GlobalScale;
         var width = ImGui.GetContentRegionAvail().X;
         var start = ImGui.GetCursorScreenPos();

@@ -17,6 +17,8 @@ public sealed class Lifestream
     private readonly ICallGateSubscriber<LifestreamAddress, bool> isHere;
     private readonly ICallGateSubscriber<string, object> command;
     private readonly ICallGateSubscriber<uint, bool> changeWorld;
+    private readonly ICallGateSubscriber<string, bool> canVisitNear;
+    private readonly ICallGateSubscriber<string, bool> canVisitFar;
     private readonly ICallGateSubscriber<bool> isBusy;
     private readonly ICallGateSubscriber<object> abort;
     private readonly ICallGateSubscriber<bool> home;
@@ -33,6 +35,8 @@ public sealed class Lifestream
         this.isHere = pi.GetIpcSubscriber<LifestreamAddress, bool>("Lifestream.IsHere");
         this.command = pi.GetIpcSubscriber<string, object>("Lifestream.ExecuteCommand");
         this.changeWorld = pi.GetIpcSubscriber<uint, bool>("Lifestream.ChangeWorldById");
+        this.canVisitNear = pi.GetIpcSubscriber<string, bool>("Lifestream.CanVisitSameDC");
+        this.canVisitFar = pi.GetIpcSubscriber<string, bool>("Lifestream.CanVisitCrossDC");
         this.isBusy = pi.GetIpcSubscriber<bool>("Lifestream.IsBusy");
         this.abort = pi.GetIpcSubscriber<object>("Lifestream.Abort");
         this.home = pi.GetIpcSubscriber<bool>("Lifestream.TeleportToHome");
@@ -51,6 +55,9 @@ public sealed class Lifestream
     public bool Command(string text) => this.Try(() => { this.command.InvokeAction(text); return true; });
 
     public bool ChangeWorld(uint world) => this.Try(() => this.changeWorld.InvokeFunc(world));
+
+    /// <summary>False for a world the game doesn't let you visit, like one in Japan from North America. Null when Lifestream can't tell.</summary>
+    public bool? CanVisit(string world) => this.Try<bool?>(() => this.canVisitNear.InvokeFunc(world) || this.canVisitFar.InvokeFunc(world));
 
     /// <summary>Lifestream's check ignores the world, so callers must compare that themselves.</summary>
     public bool IsHere(KittyCard card) => this.Try(() => this.isHere.InvokeFunc(card.ToLifestream()));

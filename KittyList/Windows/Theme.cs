@@ -63,6 +63,9 @@ public sealed record Theme(string Label, Vector4 Back, Vector4 Card, Vector4 Tex
         .Push(ImGuiStyleVar.PopupRounding, 10 * scale)
         .Push(ImGuiStyleVar.ScrollbarRounding, 9 * scale)
         .Push(ImGuiStyleVar.WindowPadding, new Vector2(14, 12) * scale)
-        .Push(ImGuiStyleVar.FramePadding, new Vector2(9, 5) * scale)
         .Push(ImGuiStyleVar.ItemSpacing, new Vector2(8, 7) * scale);
+
+    /// <summary>Roomy buttons and boxes. Only for inside a window: on a title bar, the fold button would cover the X.</summary>
+    public static ImRaii.StyleDisposable PushPadding(float scale) => ImRaii
+        .PushStyle(ImGuiStyleVar.FramePadding, new Vector2(9, 5) * scale);
 }

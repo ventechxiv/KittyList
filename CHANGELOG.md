@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.5.3.1 — January 2027
+
+- The X in the corner closes the window. Clicking the middle of it used to fold the window up instead.
+- Opening the book, the calendar or What's new always shows it unfolded.
+- Pasting a very long text says it's too long, instead of emptying the box.
+- If a card's **Den** is "Not sure", "Ready to pounce?" now says it goes to their own house first, not the saved address.
+- The World list shows the right data center names again, like Crystal for Mateus, so you can search for them.
+- Pouncing to a friend in a region you can't visit says so, instead of asking and then failing.
+- Changing a friend's favourite den during a trip no longer changes where that trip ends.
+- **Save this house** says so when it needs Lifestream, and an apartment in a friend's den list is no longer called a cottage.
+- Long notes wrap when you hover over a kitty.
+
 ## 1.5.3.0 — January 2027
 
 - **My home**, **FC house**, **Apartment** and **Shared** now ask first if going there means leaving the data center

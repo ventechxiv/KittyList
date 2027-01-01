@@ -49,6 +49,7 @@ public sealed class BirthdayWindow : Window
 
     public override void Draw()
     {
+        using var padding = Theme.PushPadding(ImGuiHelpers.GlobalScale);
         var scale = ImGuiHelpers.GlobalScale;
         var time = ImGui.GetTime();
         Confetti(ImGui.GetWindowDrawList(), ImGui.GetWindowPos(), ImGui.GetWindowSize(), time, scale);

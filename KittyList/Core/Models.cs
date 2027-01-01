@@ -90,6 +90,9 @@ public class KittyCard
         else if (!this.IsApartment && this.FriendEstate == EstateKind.Apartment) this.FriendEstate = EstateKind.Unknown;
     }
 
+    /// <summary>True when the card doesn't say whose house the address is. Pounce then tries their own house first.</summary>
+    public bool IsDenAGuess() => this.Kind == CardKind.Friend && this.FriendEstate == EstateKind.Unknown && !this.IsApartment;
+
     public bool SameAddress(KittyCard o) =>
         this.World == o.World && this.District == o.District && this.Ward == o.Ward && this.IsApartment == o.IsApartment
         && (this.IsApartment ? this.Apartment == o.Apartment && this.Subdivision == o.Subdivision : this.Plot == o.Plot);
@@ -179,7 +182,7 @@ public class KittyCard
 
     private static string Limit(string? s, int max)
     {
-        s = (s ?? "").Trim();
+        s = string.Concat((s ?? "").Where(c => !char.IsControl(c))).Trim(); // A paw code could have hidden ones, and chat can't show them.
         return s.Length <= max ? s : s[..max];
     }
 }

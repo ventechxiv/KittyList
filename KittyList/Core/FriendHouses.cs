@@ -75,7 +75,7 @@ public sealed unsafe class FriendHouses(IGameGui gui, IPluginLog log)
         // An open window could still show somebody else's house.
         if (gui.GetAddonByName(WindowName).IsVisible)
         {
-            this.Status = "Close the Estate Teleportation window, then add them again to fill in their house.";
+            this.Status = "Close the Estate Teleportation window, then click \"Sniff out their dens\".";
             return;
         }
 

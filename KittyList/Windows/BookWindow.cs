@@ -56,6 +56,8 @@ public sealed class BookWindow : Window
         this.unfold = true;
     }
 
+    public override void OnOpen() => this.unfold = true;
+
     /// <summary>Closing the book means no, so the question doesn't come back later.</summary>
     public override void OnClose() => this.plugin.AwaitingConfirm = null;
 
@@ -75,6 +77,7 @@ public sealed class BookWindow : Window
 
     public override void Draw()
     {
+        using var padding = Theme.PushPadding(Scale);
         this.DrawHeader();
         if (!this.plugin.Lifestream.Available) this.DrawLifestreamHelp();
 
@@ -140,7 +143,7 @@ public sealed class BookWindow : Window
         Tip("A house you're a tenant of");
         ImGui.SameLine();
         if (this.AccentButton("Zoomies!", button)) this.plugin.Zoomies();
-        Tip("Pounce to a random friend on this data center");
+        Tip("Pounce to a random friend you can reach without logging out");
     }
 
     private void DrawLifestreamHelp()
@@ -239,7 +242,7 @@ public sealed class BookWindow : Window
     private void DrawBook()
     {
         ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X - (138 * Scale));
-        TextBox("##search", "Sniff out a name, world or note", ref this.search, KittyCard.NameLetters);
+        TextBox("##search", "Sniff out a name, world or note", ref this.search);
         ImGui.SameLine();
         ImGui.SetNextItemWidth(-1);
         using (var combo = ImRaii.Combo("##kind", this.filter is { } f ? Labels.Of(f) : "Everyone"))
@@ -328,7 +331,12 @@ public sealed class BookWindow : Window
         var centre = portraitAt + new Vector2(portrait / 2, (portrait / 2) + (4 * Scale));
         CatPainter.Head(dl, centre, portrait * 0.88f, card, mood, time, card.Id.GetHashCode() & 0xFF, birthday, hovered ? ImGui.GetMousePos() : null);
         this.FloatingHearts(dl, centre, portrait, loved);
-        if (petting) ImGui.SetTooltip(card.Note.Length > 0 ? card.Note : "Click to pet");
+        if (petting)
+        {
+            using var tooltip = ImRaii.Tooltip();
+            using var wrap = ImRaii.TextWrapPos(400 * Scale);
+            ImGui.TextUnformatted(card.Note.Length > 0 ? card.Note : "Click to pet");
+        }
 
         // Text.
         var hasDens = card.Dens.Count > 0;
@@ -479,7 +487,7 @@ public sealed class BookWindow : Window
 
     private void SaveHere()
     {
-        if (this.plugin.CardForHere() is not { } card) this.Tell("Stand on the house's plot first, then try again.");
+        if (this.plugin.CardForHere(out var problem) is not { } card) this.Tell(problem);
         else this.StartEditing(card);
     }
 
@@ -548,13 +556,13 @@ public sealed class BookWindow : Window
 
         ImGui.SetNextItemWidth(field);
         var name = card.Name;
-        if (TextBox("Name", "Who lives here?", ref name, KittyCard.NameLetters)) card.Name = name;
+        if (TextBox("Name", "Who lives here?", ref name)) card.Name = name;
         this.WarnIfTooLong(name, KittyCard.NameLetters);
         ImGui.SetNextItemWidth(field);
         if (card.Kind is CardKind.Friend or CardKind.FreeCompany)
         {
             var character = card.FriendName;
-            if (TextBox("Character", "Full name, if the card has a nickname", ref character, KittyCard.NameLetters)) card.FriendName = character;
+            if (TextBox("Character", "Full name, if the card has a nickname", ref character)) card.FriendName = character;
             Tip("Their full character name, the way it looks on your friend list.\nChange it here if they renamed their character.");
             this.WarnIfTooLong(character, KittyCard.NameLetters);
             ImGui.SetNextItemWidth(field);
@@ -571,7 +579,7 @@ public sealed class BookWindow : Window
         this.DrawFriendHouses(card);
         this.DrawNeighbours(card);
         ImGui.SetNextItemWidth(field);
-        if (TextBox("Quick fill", "Gilgamesh LB w5 p32", ref this.pasted, 200) && this.pasted.Trim().Length > 0)
+        if (TextBox("Quick fill", "Gilgamesh LB w5 p32", ref this.pasted) && this.pasted.Trim().Length > 0)
             AddressText.ReadInto(card, this.pasted, this.plugin.Worlds);
         if (this.pasted.Trim().Length > 0)
         {
@@ -616,7 +624,7 @@ public sealed class BookWindow : Window
         if (card.BirthMonth > 0) card.BirthDay = NumberField("Day", card.BirthDay, 1, DateTime.DaysInMonth(2024, card.BirthMonth), field);
         ImGui.SetNextItemWidth(field);
         var note = card.Note;
-        if (TextBox("Note", "Garden, gift ideas, secret room...", ref note, KittyCard.NoteLetters)) card.Note = note;
+        if (TextBox("Note", "Garden, gift ideas, secret room...", ref note)) card.Note = note;
         this.WarnIfTooLong(note, KittyCard.NoteLetters);
     }
 
@@ -629,8 +637,7 @@ public sealed class BookWindow : Window
             card.FriendEstate = v;
             if (v != EstateKind.Unknown) card.IsApartment = v == EstateKind.Apartment;
         });
-        var guessing = card.FriendEstate == EstateKind.Unknown && !card.IsApartment && card.Kind == CardKind.Friend;
-        Tip("What sort of place this address is" + (guessing ? ".\nWhile it's \"Not sure\", Pounce tries their own house first, then an apartment, then the FC house." : ""));
+        Tip("What sort of place this address is" + (card.IsDenAGuess() ? ".\nWhile it's \"Not sure\", Pounce tries their own house first, then an apartment, then the FC house." : ""));
         if (card.FriendEstate == EstateKind.Shared) card.DenOwner = OwnerField(card.DenOwner, field);
         if (card.FriendEstate == EstateKind.FreeCompany || card.Dens.Any(d => d.Kind == EstateKind.FreeCompany))
         {
@@ -660,7 +667,8 @@ public sealed class BookWindow : Window
             using var id = ImRaii.PushId($"den{i}");
             ImGui.Separator();
             ImGui.AlignTextToFramePadding();
-            ImGui.Text($"{Labels.Hideout(den.Kind)}: {Labels.Place(Dens.At(card, den))}");
+            var place = Dens.At(card, den);
+            ImGui.Text($"{Labels.Hideout(Dens.KindOf(place))}: {Labels.Place(place)}");
             if (den.Kind == EstateKind.Shared)
             {
                 ImGui.SetNextItemWidth(field);
@@ -681,14 +689,14 @@ public sealed class BookWindow : Window
     }
 
     /// <summary>
-    /// Text boxes count bytes, and a Japanese letter takes three. Keep this the same every frame and big enough for any
-    /// saved text, otherwise ImGui cuts it. Undo is off because ImGui's undo can crash the game. Escape still puts
-    /// the old text back.
+    /// The limit is in bytes. Keep it the same every frame, otherwise ImGui cuts the text. It's far more than anybody needs
+    /// because pasting past it would empty the box. Undo is off because ImGui's undo can crash the game. Escape still
+    /// puts the old text back.
     /// </summary>
-    private static bool TextBox(string label, string hint, ref string text, int letters) =>
-        ImGui.InputTextWithHint(label, hint, ref text, (letters * 3) + 1, ImGuiInputTextFlags.NoUndoRedo);
+    private static bool TextBox(string label, string hint, ref string text) =>
+        ImGui.InputTextWithHint(label, hint, ref text, 4096, ImGuiInputTextFlags.NoUndoRedo);
 
-    /// <summary>Plain letters fit past the limit, so say so here. Save waits until it's short enough.</summary>
+    /// <summary>Save waits until the text is short enough.</summary>
     private void WarnIfTooLong(string text, int letters)
     {
         var length = text.Trim().Length;
@@ -700,7 +708,7 @@ public sealed class BookWindow : Window
     private string OwnerField(string owner, float width)
     {
         ImGui.SetNextItemWidth(width);
-        TextBox("Owner", "Full name, if they're your friend too", ref owner, KittyCard.NameLetters);
+        TextBox("Owner", "Full name, if they're your friend too", ref owner);
         Tip("If the owner is on your friend list, Pounce teleports right to the house.\nOtherwise it goes through the ward.");
         this.WarnIfTooLong(owner, KittyCard.NameLetters);
         return owner;
@@ -788,7 +796,7 @@ public sealed class BookWindow : Window
         }
 
         ImGui.SetNextItemWidth(-1);
-        TextBox("##world", "Type to search", ref this.worldSearch, 30);
+        TextBox("##world", "Type to search", ref this.worldSearch);
         var dc = "";
         foreach (var world in this.plugin.Worlds)
         {

@@ -12,6 +12,7 @@ using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
+using Lumina.Excel;
 using Lumina.Excel.Sheets;
 using KittyList.Core;
 using KittyList.Windows;
@@ -86,7 +87,7 @@ public sealed class Plugin : IDalamudPlugin
         this.FriendHouses = new FriendHouses(GameGui, Log);
         this.Worlds = DataManager.GetExcelSheet<World>()
             .Where(w => w.IsPublic && w.DataCenter.RowId != 0)
-            .Select(w => new WorldInfo(w.RowId, w.Name.ToString(), w.DataCenter.RowId, w.DataCenter.ValueNullable?.Name.ToString() ?? "?"))
+            .Select(w => new WorldInfo(w.RowId, w.Name.ToString(), w.DataCenter.RowId, DataCenterName(w)))
             .OrderBy(w => w.DataCenter).ThenBy(w => w.Name).ToList();
 
         this.book = new BookWindow(this);
@@ -125,6 +126,18 @@ public sealed class Plugin : IDalamudPlugin
         foreach (var name in CommandNames) CommandManager.RemoveHandler(name);
     }
 
+    /// <summary>
+    /// The name players use, like Crystal. The game's main column now says Aether for all of North America, because those
+    /// worlds can be visited without logging out. Lumina hasn't named the column with the old names yet, so look for both.
+    /// </summary>
+    private static string DataCenterName(World world)
+    {
+        var column = typeof(World).GetProperty("LogicalDataCenter") ?? typeof(World).GetProperty("Unknown0");
+        var id = column?.GetValue(world) switch { byte number => number, RowRef<WorldDCGroupType> link => link.RowId, _ => 0u };
+        var name = DataManager.GetExcelSheet<WorldDCGroupType>().GetRowOrDefault(id)?.Name.ToString();
+        return id != 0 && !string.IsNullOrEmpty(name) ? name : world.DataCenter.ValueNullable?.Name.ToString() ?? "?";
+    }
+
     public string WorldName(uint id) => this.Worlds.FirstOrDefault(w => w.Id == id)?.Name ?? "Unknown world";
 
     // ---- travelling --------------------------------------------------------------------------------
@@ -132,10 +145,17 @@ public sealed class Plugin : IDalamudPlugin
     public void Pounce(KittyCard card)
     {
         if (!this.ReadyToTravel()) return;
+        if (this.Lifestream.CanVisit(this.WorldName(card.World)) == false)
+        {
+            this.Say($"{card.Name} lives on {this.WorldName(card.World)}, and your character can't visit that world.");
+            return;
+        }
+
+        card = card.Clone(); // So changing the card on the way doesn't change where we're going.
         if (!this.IsSameDataCenter(card) || (this.Config.ConfirmPounce && !this.IsAtAddress(card)))
         {
             this.Ask(this.IsSameDataCenter(card)
-                ? new PendingTrip("Ready to pounce?", $"Pounce to {card.Name}?", Labels.Address(card, this.WorldName(card.World)), () => this.PounceNow(card))
+                ? new PendingTrip("Ready to pounce?", $"Pounce to {card.Name}?", card.IsDenAGuess() ? "Goes to their own house if they have one. Pick a Den under Edit to choose." : Labels.Address(card, this.WorldName(card.World)), () => this.PounceNow(card))
                 : new PendingTrip("Long trip!", $"{card.Name} lives on another data center.", $"Going to {this.WorldName(card.World)} logs you out and back in.", () => this.PounceNow(card)));
             return;
         }
@@ -252,6 +272,7 @@ public sealed class Plugin : IDalamudPlugin
     public void WalkThroughWard(KittyCard card)
     {
         if (!this.ReadyToTravel()) return;
+        card = card.Clone();
         if (this.Config.ConfirmPounce) this.Ask(new PendingTrip("Ready to go?", $"Go to {card.Name} through the ward?", Labels.Address(card, this.WorldName(card.World)), () => this.GoThroughWard(card)));
         else this.GoThroughWard(card);
     }
@@ -307,12 +328,12 @@ public sealed class Plugin : IDalamudPlugin
         else this.Shortcut(this.Lifestream.GoToShared, "your shared estate");
     }
 
-    /// <summary>A random friend's house, but only ones that don't need a data center trip.</summary>
+    /// <summary>A random friend's house, but only ones you can reach without logging out.</summary>
     public void Zoomies()
     {
         var dc = this.DataCenterOf(PlayerState.CurrentWorld.RowId);
         var options = this.Config.Cards.Where(c => c.Kind == CardKind.Friend && c.Id != this.standingAt?.Id && !this.IsAtAddress(c) && this.DataCenterOf(c.World) == dc).ToList();
-        if (options.Count == 0) this.Say("No other friends on this data center to zoom to yet.");
+        if (options.Count == 0) this.Say("No other friends near enough to zoom to yet.");
         else this.Pounce(options[this.random.Next(options.Count)]);
     }
 
@@ -408,9 +429,12 @@ public sealed class Plugin : IDalamudPlugin
 
     // ---- saving places -----------------------------------------------------------------------------
 
-    /// <summary>A new card for the plot you're standing on, or null if you aren't on one.</summary>
-    public KittyCard? CardForHere()
+    /// <summary>A new card for the plot you're standing on, or explains why it can't.</summary>
+    public KittyCard? CardForHere(out string problem)
     {
+        problem = this.Lifestream.Available
+            ? "Stand on the house's plot first, then try again."
+            : "KittyList needs the Lifestream plugin to see which plot you're on.";
         if (!PlayerState.IsLoaded || this.Lifestream.CurrentPlot() is not { } here) return null;
         return new KittyCard
         {
@@ -634,9 +658,15 @@ public sealed class Plugin : IDalamudPlugin
 
     private void SaveHere(string name)
     {
-        if (this.CardForHere() is not { } card)
+        if (this.CardForHere(out var problem) is not { } card)
         {
-            this.Say("Stand on the house's plot first, then try again.");
+            this.Say(problem);
+            return;
+        }
+
+        if (name.Length > KittyCard.NameLetters)
+        {
+            this.Say($"That name is too long. It can have up to {KittyCard.NameLetters} letters.");
             return;
         }
 

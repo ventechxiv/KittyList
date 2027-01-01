@@ -413,5 +413,30 @@ public class CoreTests
     }
 
     [Fact]
+    public void HiddenCharactersInNamesAreDropped()
+    {
+        Assert.True(AddressText.TryReadCode(AddressText.ToCode(new KittyCard { Name = "\u0002Mi\nso\0 ", FriendName = "Miso\tTanaka", World = 1 }), out var read));
+        Assert.Equal("Miso", read.Name);
+        Assert.Equal("MisoTanaka", read.FriendName);
+    }
+
+    [Fact]
+    public void OnlyAFriendsUnsortedHouseIsAGuess()
+    {
+        Assert.True(new KittyCard().IsDenAGuess());
+        Assert.False(new KittyCard { FriendEstate = EstateKind.Private }.IsDenAGuess());
+        Assert.False(new KittyCard { IsApartment = true }.IsDenAGuess());
+        Assert.False(new KittyCard { Kind = CardKind.FreeCompany }.IsDenAGuess());
+    }
+
+    [Fact]
+    public void AnUnsortedApartmentIsNotCalledACottageInTheDenList()
+    {
+        var card = new KittyCard { Name = "Luna", World = 1, IsApartment = true, Apartment = 12, Dens = [new Den { Kind = EstateKind.Shared }] };
+        Dens.MakeFavourite(card, card.Dens[0]);
+        Assert.Equal(EstateKind.Apartment, Dens.KindOf(Dens.At(card, card.Dens[0])));
+    }
+
+    [Fact]
     public void ThisChangelogShips() => Assert.Contains(ReleaseNotes.LoadEmbedded(), e => e.Lines.Count > 0);
 }

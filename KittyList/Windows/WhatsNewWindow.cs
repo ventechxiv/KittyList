@@ -15,6 +15,7 @@ public sealed class WhatsNewWindow : Window
     private readonly Configuration config;
     private readonly List<ReleaseNotesEntry> all = ReleaseNotes.LoadEmbedded();
     private List<ReleaseNotesEntry> shown = [];
+    private bool unfold;
     private ImRaii.ColorDisposable? colours;
     private ImRaii.StyleDisposable? shapes;
 
@@ -30,7 +31,10 @@ public sealed class WhatsNewWindow : Window
     {
         this.shown = this.all;
         this.IsOpen = true;
+        this.unfold = true;
     }
+
+    public override void OnOpen() => this.unfold = true;
 
     public void ShowIfUpdated(Version current)
     {
@@ -49,6 +53,8 @@ public sealed class WhatsNewWindow : Window
 
     public override void PreDraw()
     {
+        if (this.unfold) ImGui.SetNextWindowCollapsed(false);
+        this.unfold = false;
         this.colours = Theme.Of(this.config.Theme).PushColors();
         this.shapes = Theme.PushShapes(ImGuiHelpers.GlobalScale);
     }
@@ -61,6 +67,7 @@ public sealed class WhatsNewWindow : Window
 
     public override void Draw()
     {
+        using var padding = Theme.PushPadding(ImGuiHelpers.GlobalScale);
         var footer = (34 * ImGuiHelpers.GlobalScale) + ImGui.GetStyle().ItemSpacing.Y;
         using (var notes = ImRaii.Child("notes", new Vector2(0, -footer)))
         {
